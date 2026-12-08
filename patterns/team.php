@@ -7,8 +7,7 @@ bx_pattern( 'team', [
 		$p = fn( $n, $r, $t ) => [ 'name' => 'block', 'settings' => [ '_cssGlobalClasses' => [ 'bxp-card' ] ], 'children' => [ bxp_h( $n, 'h3', 'bxp-card-title' ), bxp_p( $r, 'bxp-eyebrow' ), bxp_p( $t, 'bxp-text' ) ] ];
 		return [ 'name' => 'section', 'label' => 'Team', 'settings' => [ '_cssGlobalClasses' => [ 'bxp-section' ] ], 'children' => [ [ 'name' => 'container', 'children' => [
 			[ 'name' => 'block', 'settings' => [ '_cssGlobalClasses' => [ 'bxp-intro' ] ], 'children' => [ bxp_h( 'The people you will work with' ) ] ],
-			[ 'name' => 'block', 'settings' => [ '_cssGlobalClasses' => [ 'bxp-team__grid' ] ], 'children' => [ $p( 'Full name', 'Role', 'What they look after for clients.' ), $p( 'Full name', 'Role', 'One specific thing they are known for.' ), $p( 'Full name', 'Role', 'Their background in a sentence.' ), $p( 'Full name', 'Role', 'How clients reach them.' ) ] ],
+			bxp_list( [ 'bxp-team__grid' ], [ $p( 'Full name', 'Role', 'What they look after for clients.' ), $p( 'Full name', 'Role', 'One specific thing they are known for.' ), $p( 'Full name', 'Role', 'Their background in a sentence.' ), $p( 'Full name', 'Role', 'How clients reach them.' ) ] ),
 		] ] ] ];
 	},
-	'extra_classes' => [ 'bxp-card-title' => [ '_typography' => [ 'font-size' => '1.25rem', 'line-height' => '1.3' ] ] ],
 ] );

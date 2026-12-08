@@ -17,12 +17,11 @@ bx_pattern( 'pricing', [
 		] ];
 		return [ 'name' => 'section', 'label' => 'Pricing', 'settings' => [ '_cssGlobalClasses' => [ 'bxp-section' ] ], 'children' => [ [ 'name' => 'container', 'children' => [
 			[ 'name' => 'block', 'settings' => [ '_cssGlobalClasses' => [ 'bxp-intro' ] ], 'children' => [ bxp_h( 'Simple, published prices' ), bxp_p( 'Say what is included in every plan, and how to change plans later.' ) ] ],
-			[ 'name' => 'block', 'settings' => [ '_cssGlobalClasses' => [ 'bxp-pricing__grid' ] ], 'children' => [
+			bxp_list( [ 'bxp-pricing__grid' ], [
 				$plan( 'Starter', '$0', 'For trying it out', [ 'The essentials', 'Email support', 'One user' ] ),
 				$plan( 'Standard', '$29', 'Per month, for most customers', [ 'Everything in Starter', 'Priority support', 'Five users' ], true ),
 				$plan( 'Plus', '$79', 'Per month, for teams', [ 'Everything in Standard', 'Phone support', 'Unlimited users' ] ),
-			] ],
+			] ),
 		] ] ] ];
 	},
-	'extra_classes' => [ 'bxp-card-title' => [ '_typography' => [ 'font-size' => '1.25rem', 'line-height' => '1.3' ] ] ],
 ] );

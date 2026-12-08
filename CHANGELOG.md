@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.1 (2026-12)
+
+The 12 section patterns brought in line with how Bricks builds its own templates (`references/structure.md`).
+
+- **Fix:** blog-loop cards were not clickable. The title link used a link type Bricks does not render (`dynamic`), so the `<a>` had no `href`.
+  - It is now `type: meta` + `useDynamicData: {post_url}`, the shape Bricks' templates use 30 of 30 times.
+  - Lint now flags unknown link types, and `meta`, `external` and `internal` links that miss their target.
+- **Semantic lists:** feature, pricing, team and blog-loop cards are a `ul` of `li` with a list reset (`bxp-list-none`), and footer link columns are lists, as in Bricks' wireframes.
+- **Whole-card link:** blog-loop cards stretch their one title link over the card (`bxp-card--link` + `bxp-stretched-link`). There are no nested links, and the link keeps its focus ring.
+- **Figure:** the blog-loop image is a `figure`, placed after the heading in the DOM and shown above it.
+- **Decorative icons:** the FAQ accordion arrows carry `aria-hidden`.
+- **Bricks tokens when present:**
+  - Spacing, gaps, grids, radius and type sizes fall back through the site's `--brxw-*` variables, then to the old values, so sites without them look exactly as before.
+  - Grids use `--brxw-grid-N`.
+- **Tests:** the pattern suite checks the rendered HTML for each of these (list markup, link href, figure, `aria-hidden`), on top of lint, render, axe and overflow.
+
 ## 1.1.0 (2026-12)
 
 Everything the Bricks Academy (all 854 pages, December 2026) says that changes how an agent should work, turned into checks, tools and references.

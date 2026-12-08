@@ -1,5 +1,5 @@
 <?php
-/* Helper for tests/patterns/run.sh: page <title> | attach <template> <page> | html <post-or-url> <needle> | classes | cleanup <class-list-file> */
+/* Helper for tests/patterns/run.sh: page <title> | attach <template> <page> | html <post-or-url> <needle> | match <post-or-url> <regex> | classes | cleanup <class-list-file> */
 require_once dirname( __DIR__, 2 ) . '/scripts/bx.php';
 $a = bx_args( $args ?? [] );
 bx_user();
@@ -15,6 +15,9 @@ switch ( $a[0] ?? '' ) {
 	case 'html':
 		$r = wp_remote_get( add_query_arg( 'bxv', time(), $a[1] ), [ 'sslverify' => false, 'timeout' => 45 ] );
 		echo strpos( wp_remote_retrieve_body( $r ), $a[2] ) !== false ? "FOUND\n" : "MISSING\n"; break;
+	case 'match':   /* match <post-or-url> <regex>: FOUND when the fetched HTML matches */
+		$r = wp_remote_get( add_query_arg( 'bxv', time(), $a[1] ), [ 'sslverify' => false, 'timeout' => 45 ] );
+		echo preg_match( '#' . str_replace( '#', '\\#', $a[2] ) . '#s', wp_remote_retrieve_body( $r ) ) ? "FOUND\n" : "MISSING\n"; break;
 	case 'classes':
 		echo implode( ',', array_column( array_filter( (array) get_option( 'bricks_global_classes', [] ), fn( $c ) => strpos( $c['name'], 'bxp-' ) === 0 ), 'name' ) ), "\n"; break;
 	case 'cleanup':

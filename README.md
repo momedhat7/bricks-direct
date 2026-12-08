@@ -96,11 +96,12 @@ Abilities run through the same live-site guard and editor lock. `SECURITY.md` ex
 
 | Bricks | Unit (no WP) | Integration | Patterns |
 |---|---|---|---|
-| 2.5-rc (WordPress 7.0.1, PHP 8.4) | 44 / 44 | 101 / 101 | 38 / 38 |
-| 2.4.6 (WordPress 7.1, PHP 8.4) | 44 / 44 | 94 / 94 | 38 / 38 |
+| 2.5-rc (WordPress 7.0.1, PHP 8.4) | 44 / 44 | 102 / 102 | 45 / 45 |
+| 2.4.6 (WordPress 7.1, PHP 8.4) | 44 / 44 | 95 / 95 | 46 / 46 |
 
 - The 2.5-only checks (draft warning, global data revisions) skip themselves on 2.4.
 - The template-library checks run when the site can load Bricks' library, which needs a license. They put the site's design data back exactly.
+- The pattern suite's figure check runs when a post has a featured image, which Beautify's 2.4.6 copy has.
 
 - **Run them yourself:** `php tests/unit/run.php`, `scripts/bricks -t local:<site> test`, `tests/patterns/run.sh local:<site>`. They create throwaway drafts and clean up after themselves, but use a copy, never a live site.
 - **Safety tests:** each one is mutation-checked. Switching the guard off makes its test fail.

@@ -41,7 +41,14 @@ function bx_lint_shape( $type, $v ) {
 	if ( $type === 'repeater' && is_array( $v ) && $v && array_values( $v ) !== $v ) { return 'a repeater needs a list of rows'; }
 	if ( in_array( $type, [ 'text', 'textarea', 'code', 'editor' ], true ) && is_array( $v ) ) { return "a $type control needs text, got an array"; }
 	if ( $type === 'color' && is_array( $v ) && ! array_intersect( array_keys( $v ), [ 'hex', 'rgb', 'hsl', 'raw', 'id', 'name', 'light', 'dark' ] ) ) { return 'a colour needs hex, rgb, hsl, raw or a palette id'; }
-	if ( $type === 'link' && is_array( $v ) && empty( $v['type'] ) ) { return 'a link needs a type (external, internal, meta, media, lightboxImage …)'; }
+	if ( $type === 'link' && is_array( $v ) ) {
+		$t = (string) ( $v['type'] ?? '' );
+		if ( $t === '' ) { return 'a link needs a type (external, internal, meta, media, taxonomy, lightboxImage, lightboxVideo)'; }
+		if ( ! in_array( $t, [ 'external', 'internal', 'meta', 'media', 'taxonomy', 'lightboxImage', 'lightboxVideo' ], true ) ) { return "link type \"$t\" is not one Bricks renders, so the link has no href (a dynamic URL is type meta + useDynamicData: '{post_url}')"; }
+		if ( $t === 'meta' && empty( $v['useDynamicData'] ) ) { return 'a meta (dynamic) link needs useDynamicData, e.g. {post_url}'; }
+		if ( $t === 'external' && ! isset( $v['url'] ) ) { return 'an external link needs a url'; }
+		if ( $t === 'internal' && empty( $v['postId'] ) ) { return 'an internal link needs a postId'; }
+	}
 	return null;
 }
 

@@ -57,6 +57,8 @@ An area is a flat list. The hierarchy comes from `parent` and `children`:
 
 Sections normally sit at the top level. Templates of type `section` can be inserted into pages through the Template element.
 
+**Links** (`link` settings): `[ 'type' => 'external', 'url' => … ]`, `[ 'type' => 'internal', 'postId' => 12 ]`, a dynamic URL as `[ 'type' => 'meta', 'useDynamicData' => '{post_url}' ]` (30 of 30 in Bricks' own templates), plus `media`, `taxonomy`, `lightboxImage` and `lightboxVideo`. Any other type renders an `<a>` without `href`; `lint` flags it. Optional keys: `newTab`, `rel`, `ariaLabel`, `title`.
+
 **Official schemas.** `bricks academy schema <element>` shows the Academy's JSON schema (keys, control types, options, defaults). `bricks schema <element>` shows the controls of the installed Bricks. Use the installed one when they differ.
 
 ## 3. Setting keys and value shapes
