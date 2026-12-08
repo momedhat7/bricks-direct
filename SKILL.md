@@ -1,6 +1,6 @@
 ---
 name: bricks-direct
-description: Work on Bricks Builder (WordPress) sites without any MCP connection, at least as fully as the official Bricks MCP skills. Runs the official Bricks abilities from WP-CLI, with safe direct edits as the fallback; every write is guarded (compare-and-swap, open-builder lock, live-site guard), shown as a diff, saved with a revision and checked against the rendered page. Includes sitewide search, a schema-aware linter, verified section patterns, recipes, and a three-way-merge package for shipping dev changes to staging or live. Use it for any Bricks task when the bricks/* MCP tools are missing, disconnected (ECONNREFUSED) or not set up: pages, templates, headers, footers, menus, classes, variables, theme styles, components, loops, filters, forms, popups, interactions, HTML-to-Bricks, accessibility and layout checks, moving work between sites, and bulk or scripted edits on Local, DDEV, Lando, Docker or SSH sites, even when the user just says "change X on the Bricks site".
+description: Work on Bricks Builder (WordPress) sites without any MCP connection, at least as fully as the official Bricks MCP skills. Runs the official Bricks abilities from WP-CLI, with safe direct edits as the fallback; every write is guarded (compare-and-swap, open-builder lock, live-site guard), shown as a diff, saved with a revision and checked against the rendered page. Includes sitewide search, a schema-aware linter, Bricks Academy lookup, Bricks' 247 library templates, verified patterns, recipes, and a three-way-merge package for shipping dev changes to staging or live. Use it for any Bricks task when the bricks/* MCP tools are missing, disconnected (ECONNREFUSED) or not set up: pages, templates, headers, footers, menus, classes, variables, theme styles, components, loops, filters, forms, popups, interactions, HTML-to-Bricks, accessibility checks, moving work between sites, and bulk or scripted edits on Local, DDEV, Lando, Docker or SSH sites, even when the user just says "change X on the Bricks site".
 ---
 
 # Bricks without MCP
@@ -16,10 +16,11 @@ All paths below are relative to this skill's folder. `scripts/bricks` is the sin
 | Change it without abilities, or in bulk | **Route B:** a task script using `scripts/bx.php`, run with `bricks run task.php` |
 | Find anything anywhere | `bricks find "<text> | #id | .class | type:x | url:x | css:x | {tag"` |
 | Check quality | `bricks lint <post> / all` · `bricks verify <post>` · `node scripts/a11y.js` · `node scripts/boxes.js` · `node scripts/css-rules.js` |
-| Add a well-built section | `bricks pattern list` · `bricks pattern <name> <post>` (12 verified patterns) |
+| Add a well-built section | `bricks library list <words>` · `bricks library insert <name> <post>` (Bricks' 180 wireframes + 67 design-set pages) · `bricks pattern <name> <post>` (12 verified patterns) |
 | Do a common job | `recipes/`: sitewide replace, copy section, extract class, unused classes, clone template |
 | Ship to staging or live | `bricks push-build …` → one-time plugin with a three-way merge and Undo |
-| See or undo what changed | `bricks diff <backup> / revision <id>` · `bricks restore <backup>` |
+| See or undo what changed | `bricks diff <backup> / revision <id>` · `bricks restore <backup>` · 2.5: `wp bricks history …` for shared data |
+| Look up how Bricks works | `bricks academy search <words>` · `bricks academy read <path> [heading]` · `bricks academy schema <element>` (`references/academy.md`) |
 
 ## 1. Connect
 
@@ -43,7 +44,7 @@ Read `references/best-practices.md` before changing styles or structure. It is d
 - **Use the smallest location that fits.** Native controls first. Global classes for anything shared, and element IDs only for exceptions. Variables and palette for repeated values. Theme styles (with conditions) for sitewide defaults. **Page Settings › Custom Code** for page or template CSS and JS. A Code element only when PHP is needed.
 - **Keep it editable.** Elements stay editable in the builder, and WordPress menus stay editable in Appearance › Menus.
 - **Make it accessible.** One h1, headings in order, alt text, native links and real labels.
-- **When unsure**, read the Academy page: add `.md` to its URL.
+- **When unsure, look it up:** `bricks academy search <words>`, then `bricks academy read <path> "<heading>"`. The page map is in `references/academy.md`, frontend JS events and asset handles in `references/frontend-js.md`, and the 290+ PHP hooks in `references/hooks.md`.
 
 ## 3. Route A: abilities over WP-CLI (preferred on Bricks 2.4+)
 
@@ -91,6 +92,7 @@ bx_save( $POST, 'content', $els );
 3. **Diff.** Prints the change in words. `dry=1` stops here.
 4. **Live-site guard.** A production environment with a public host needs `confirm=production`.
 5. **Editor lock.** Refuses while someone has the post open. Their next save would overwrite yours.
+   - **Draft check (2.5):** warns when the page has an active Bricks draft. Editors there won't see a live write. Work in the draft through route A (`"draft": true`) when the change should wait for approval.
 6. **Revision.** Takes a revision of every area plus the page settings.
 7. **Write and read back.** Writes as a builder-capable user, because Bricks silently drops writes from anyone else. Slashes the value so CSS escapes and JSON survive, then reads it back.
 8. **CSS file.** Refreshes the post's CSS file in external-files mode.
@@ -111,14 +113,26 @@ Run `node scripts/css-rules.js <url> <selector> [width] [property]` before any o
 
 ## 6. Verify like a user
 
-- `bricks lint <post>` (or `all`) checks against the installed version's controls. It reports broken trees, unknown element types, missing classes and components, `%root%`, unbalanced CSS, unsigned code, misspelt setting keys, wrong value shapes, fake links, h1 count, heading jumps, images without alt, and CSS kept in Code elements.
+- `bricks lint <post>` (or `all`) checks against the installed version's controls. It reports:
+  - structure: broken trees, unknown element types, missing classes and components, malformed custom selectors;
+  - CSS: `%root%`, unbalanced CSS, CSS kept in Code elements;
+  - **signed code** (Code, SVG code, query editor) with a missing or **invalid** signature on this site;
+  - settings: misspelt keys, wrong value shapes, custom tags Bricks will not render, `{echo:}` functions not on the allow-list, deprecated elements;
+  - accessibility: fake links, h1 count, heading jumps, images without alt;
+  - Academy pitfalls: a Block used as a list, a Toggle that will open the wrong Offcanvas, two "Is main query" loops.
 - `bricks verify <post>` is the render check; `bx_save` runs it automatically.
 - `node scripts/a11y.js <url> 375,768,1280 [selector]` runs axe-core plus an overflow check.
 - `node scripts/boxes.js record` before and after a change, then `compare`: every element that moved, per width.
 - **Browsers:** the scripts use the installed Chrome (`CHROME=`). Block view-counting widgets with `BLOCK='regex'`.
 - **Hosts that block headless browsers:** check on the dev copy and say so in your report.
 
-## 7. Patterns and recipes
+## 7. Library, patterns and recipes
+
+- **Bricks' own library** (`bricks library list|show|insert`): all 180 wireframes and 67 design-set pages.
+  - Route A uses the official `insert-remote-template`. Route B (`route=direct`) imports only missing classes, variables and palettes; the site's same-named classes keep their styles.
+  - Dry runs show the plan. Dangling class ids in Bricks' data are cleaned up. It needs the site's Bricks license.
+  - Then replace the placeholder copy and images.
+- **How Bricks builds:** `references/structure.md` holds the conventions measured across those 247 templates (classes not element styles, BEM per section, labels, theme-style rhythm, grid variables, heading-first DOM order). Follow them when building from scratch.
 
 - **Patterns** (`bricks pattern list`): hero, features, cta, faq, pricing, testimonials, team, contact, blog-loop, header, footer and popup-newsletter.
   - They use `bxp-` global classes and native controls, inherit the site's theme styles, and can be tuned with `--bxp-*` variables.
@@ -146,7 +160,8 @@ The result is a one-time plugin. It:
 - merges three ways, keeping the target's own edits and merging children lists in order;
 - lists every conflict and writes nothing until they are resolved;
 - shows the changes on its Tools page, writes in one transaction, regenerates CSS and purges caches;
-- offers Undo, which also removes the posts it created.
+- offers Undo, which also removes the posts it created;
+- lists signed code (Code, SVG, query editor) whose signature won't validate on the target, because the salts differ. That code needs an admin to sign it there.
 
 Manual builder steps and transfer packages are in `references/shipping.md`.
 
@@ -155,7 +170,7 @@ Manual builder steps and transfer packages are in `references/shipping.md`.
 Tell the user:
 - the route you used;
 - what changed (element ids or CSS ids, as the diff shows);
-- the backup file, revision ids, and the undo command (`bricks restore`, `restore-revision`, or the plugin's Undo);
+- the backup file, revision ids, and the undo command (`bricks restore`, `restore-revision`, the plugin's Undo, or on 2.5 `wp bricks history restore <entry>` for classes, variables, palettes, theme styles and components);
 - what you verified and how;
 - what you could not verify.
 

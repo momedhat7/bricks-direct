@@ -26,6 +26,14 @@ nav-nested                      ariaLabel, mobileMenu ('never' or a breakpoint k
 - **Mega menu:** set `megaMenu: true` on the dropdown, plus `megaMenuSelector` (and `megaMenuSelectorVertical`) pointing at a full-width ancestor such as the header section's CSS id. Children of a mega dropdown are **not** wrapped in `<li>`, so give the panel's top child `tag: li`.
 - **Open state:** the open dropdown gets the class `open`. The caret is an SVG in `.brx-submenu-toggle > button`.
 
+**From the Academy:**
+- **A Toggle with no CSS selector opens the first Offcanvas on the page.** Only when there is none does it toggle its own Nav. With an offcanvas in the header, set `toggleSelector` on every Toggle (`lint` warns).
+- Put the Offcanvas **outside** the Nav (Nestable), right after it, or the two toggle logics clash.
+- Style the mobile menu ("Nav items", "Mobile menu") at the breakpoint where it starts (`mobileMenu`, default `mobile_landscape`). Desktop styles otherwise leak into it.
+- **2.5 mega menus** take `megaMenuWidth` (e.g. `80%`, `clamp(…)`) and `megaMenuAlignment` (left|center|right) against the `megaMenuSelector` reference. Inside a mobile drawer the panel reverts to the drawer layout.
+- **WordPress mega menus:** enable "Mega menu" on the Nav menu element, build the panel as a **section template**, and pick it on the menu item in Appearance › Menus.
+- **Multilevel:** enable it once on the root (Nav or Dropdown). It switches dropdowns to click and shows one level at a time. Inside an offcanvas, set dropdowns to "Position: Static".
+
 ## Gotchas (each one cost a deploy once)
 
 - **Dropdown panels clipped or labels spilling out:** Bricks caps every element at `max-width: 100%`. Give panels `width: max-content; max-width: none`.

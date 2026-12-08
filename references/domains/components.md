@@ -19,6 +19,26 @@
 - **Inside components:** custom CSS targets `.brxe-<id>`, not `#brxe-<id>`. `{prop.key}` dynamic tags resolve per instance.
 - `find.php` searches inside component definitions too, and `lint.php` flags instances that point at a missing component.
 
+## How instances work (Academy, 2.5)
+
+- **Structure:** one root element per component, and **the root's element id is the component id**. Instances store only their own values: property values by property id, the chosen `variant`, and slot children. An instance whose component is gone is skipped.
+- **Property types:**
+  - text, rich text, icon, image, gallery, link;
+  - select and toggle (2.0); query loop; global classes (2.0);
+  - **repeater** (2.5): fields of text, rich text, image, link, select, toggle and nested repeater, two levels at most.
+- **Repeater properties:**
+  - They feed a native repeater, or an Array query loop inside the component.
+  - Field tags: `{query_array @key:'title'}`. Image and link fields add `@field-type:'image'` or `@field-type:'link'`.
+  - An instance with no rows uses the defaults. Deleting every row means "intentionally empty".
+- **`{prop.key}`:**
+  - Works in content and supported settings; image fields `.url` `.id` `.alt`, link fields `.url`.
+  - It is **not** substituted into CSS, JS, PHP, `onclick` or `style`.
+  - In a Code element it works with Execute code plus Parse dynamic data, or through `bricks_get_component_property()` in PHP.
+- **Variants:** a variant stores only the styles changed while it is selected, and inherits the rest from Base. Content and structure stay shared. A global-class style edited inside a variant applies to every instance that uses that class and variant.
+- **Slots:** a Slot adds no wrapper, and an empty slot outputs nothing. Slot children are saved on the instance.
+- **Filters inside components:** query filter elements don't work there. From 2.5, filters outside a component can target its loops.
+- **Legacy global elements** (pre-2.0) should be converted: Bricks › Settings › General › Convert. `lint` flags them.
+
 ## Workflow: turn a repeated section into a component
 
 1. Find the copies (`find.php type:<name>` or a class name) and compare them with `dump.php … <id>`. List what actually differs between them: those values become properties.

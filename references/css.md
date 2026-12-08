@@ -35,6 +35,10 @@ If a site already keeps CSS in a Code element, don't move it without being asked
 9. **Palette colours with a legacy `hex`** can win over the `light` value you updated. Check the rendered `--bricks-color-<id>`.
 10. **The external-files CSS mode caches.** After a direct change to classes, variables, palettes or theme styles, run `wp bricks regenerate_assets` (the bx option writers already do). A page cache can still serve the old CSS file, so flush it.
 
+- **Global class CSS is output only for classes used on the page.** Same-specificity class rules follow the order elements meet them, unless "Output global class CSS in Class Manager order" (2.4) is on.
+- **Renaming a variable or a class:** Bricks rewrites references in builder-managed settings. It does **not** rewrite handwritten Custom CSS, theme-style stylesheets or code outside Bricks. `bricks find css:--old-name` lists them first.
+- **Visual Grid Builder output:** it writes placement CSS into the grid's Custom CSS between marker comments. Edit through the grid tool, not by hand inside the markers.
+
 ## How to win on purpose
 
 1. Find the rule that wins today (`css-rules.js … <property>`).

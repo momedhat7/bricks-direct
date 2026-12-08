@@ -24,7 +24,11 @@ Every write needs the ownership or digest token from a fresh read. Chain each wr
   - Elements refer to classes by **id** in `_cssGlobalClasses`.
 - **Variables** (`bricks_global_variables`): items with `id`, `name` (no `--`), `value`, optional `category`. Names must be unique across variables and palette colours.
 - **Palettes** (`bricks_color_palette`): palettes holding `colors[]`. A colour can carry `light`/`dark` and legacy `hex` values; a legacy `hex` can win, so check the rendered `--bricks-color-<id>` afterwards.
-- **Theme styles** (`bricks_theme_styles`): keyed by id. Each has `label`, `settings` (groups such as `typography`, `colors`, `css` → `stylesheet`) and `conditions` (`[ [ 'main' => 'any' ] ]` for sitewide).
+- **Theme styles** (`bricks_theme_styles`): keyed by id. Each has `label` and `settings`.
+  - The groups are `typography` (`typographyBody`, `typographyHeadings`, `typographyHeadingH1`…), `section`, `container`, `button`, `general`, `contextualSpacing`, `css`…
+  - **Conditions sit inside settings:** `settings.conditions.conditions = [ [ 'id' => …, 'main' => 'any' ] ]` (checked in the 2.5 source).
+  - A real stored example is in `structure.md`.
+  - Theme styles imported from the template library arrive **without conditions**, so they do nothing until given some.
 - With CSS loading set to external files, the bx option writers regenerate CSS for you.
 
 ## Workflow: restyle a site safely
@@ -33,6 +37,24 @@ Every write needs the ownership or digest token from a fresh read. Chain each wr
 2. Change **tokens first** (variables and palette), then classes, then theme styles. Elements inherit through those layers; touch element settings only for true exceptions.
 3. When consolidating, remove the now-redundant overrides on element IDs. Element-ID styles beat classes, so leftovers would block the new system.
 4. Check with `lint.php all`, `boxes.js` before and after at five widths, and `css-rules.js` on a few key elements.
+
+## Starting from Bricks' own system
+
+- Wireframes and design sets bring a complete token set: `--brxw-space-*`, `--brxw-text-*`, `--brxw-grid-*`, radius, ratios, shadows and transitions. Some sets add a brand colour layer. See `structure.md`.
+- If a site already has `brxw-` variables, extend them instead of adding a parallel scale.
+- `bricks library show <name>` lists the variables a template needs that the site lacks.
+
+## More from the Academy
+
+- **Four layers:** values (palette, variables, scales) → rules (theme style) → classes → components. Name by purpose (`text-muted`, not `grey-text`).
+- **Color Manager:** a colour named `brand` is `--brand`, with shades `--brand-d-1…9` and `--brand-l-1…9`. Optional utility classes are `.bg-*`, `.text-*`, `.border-*`… Generate only the ones you use.
+- **Scales:** regenerating a fluid typography or spacing scale replaces every variable in that category, and manual edits are lost. Add steps with the scale tools. 2.5 adds "Numeric (reverse)" (`--h6` … `--h1`).
+- **Theme styles:** need conditions; the default loading is "most specific" only. The Stylesheet group is not breakpoint-aware. Contextual spacing (theme style) handles margins inside rich text and post content.
+- **2.5 class safety:**
+  - Saves merge per item, and a clash on the same class asks which version wins.
+  - "Missing class name/ID" badges mark broken imported classes.
+  - Generate Classes (BEM, SUIT and others) can rename globally or duplicate and replace.
+- **Undo, 2.5:** route-B writes to these options are recorded in global data revisions (source "cli"). Use `wp bricks history list <globalClasses|globalVariables|colorPalettes|themeStyles|components> [<item id>]`, then `restore <entry> --user=<admin>`.
 
 ## Gotchas
 

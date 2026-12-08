@@ -18,8 +18,10 @@
 #   dump | schema | find | lint | diff | verify | restore | capture  ...   (see each script's header)
 #   run <task.php> [args]           your own script, with bx.php available
 #   pattern list | <name> <post> | <name> new | <name> clipboard <file>   verified section patterns
+#   library list|show|insert ...   Bricks' own Wireframes (180) and Design sets (67), without the builder
 #   push-build ...                  package changes as a one-time plugin (local targets only)
 #   test                            the integration suite (local targets only; throwaway drafts)
+#   academy search|read|schema|hooks ...   look up the Bricks Academy docs (runs on this machine, no site needed)
 # Options for writes: dry=1  confirm=production  force=1  user=<id>  verify=0
 #
 # Scripts are piped to `wp eval-file -` with bx.php inlined, so nothing is copied to servers or containers.
@@ -30,6 +32,9 @@ HERE=$(cd "$(dirname "$SELF")" && pwd)
 target=${BRICKS_TARGET:-wp}
 if [ "${1:-}" = "-t" ] || [ "${1:-}" = "--target" ]; then target=${2:?missing target}; shift 2; fi
 cmd=${1:-help}; [ $# -gt 0 ] && shift
+
+# docs lookup needs PHP only, not a site
+if [ "$cmd" = academy ]; then exec php "$HERE/academy.php" "$@"; fi
 
 usage() { sed -n '2,/^set -o/p' "$SELF" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
@@ -70,6 +75,7 @@ case $cmd in
 	help|-h|--help) usage ;;
 	status) run_script "$HERE/ability.php" status && run_script "$HERE/dump.php" site ;;
 	ability) run_script "$HERE/ability.php" "$@" ;;
+	library) run_script "$HERE/library.php" "$@" ;;
 	dump|schema|find|lint|diff|verify|restore|capture) run_script "$HERE/$cmd.php" "$@" ;;
 	run) f=${1:?usage: bricks run <task.php> [args]}; shift; [ -f "$f" ] || { echo "no file $f" >&2; exit 2; }; run_script "$f" "$@" ;;
 	pattern) P="$HERE/../patterns"; files=("$P/_base.php"); for f in "$P"/*.php; do case $(basename "$f") in _base.php|install.php) ;; *) files+=("$f") ;; esac; done; files+=("$P/install.php")

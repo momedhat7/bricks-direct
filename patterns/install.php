@@ -28,6 +28,17 @@ bx_user();
 
 /* classes the spec uses, resolved to ids (created when missing) */
 $spec = ( $p['build'] )();
+/* label wrappers and text roles from their class, as Bricks' wireframes label ~80% of elements, so the structure panel reads well */
+$label = function ( $node ) use ( &$label ) {
+	$c = (string) ( ( $node['settings']['_cssGlobalClasses'] ?? [] )[0] ?? '' );
+	if ( empty( $node['label'] ) && $c !== '' && in_array( $node['name'] ?? '', [ 'section', 'container', 'block', 'div', 'text-basic' ], true ) ) {
+		$part = strpos( $c, '__' ) !== false ? substr( $c, strpos( $c, '__' ) + 2 ) : preg_replace( '/^bxp-/', '', $c );
+		$node['label'] = ucfirst( str_replace( [ '-', 'lead' ], [ ' ', 'lede' ], $part ) );
+	}
+	foreach ( $node['children'] ?? [] as $k => $ch ) { $node['children'][ $k ] = $label( $ch ); }
+	return $node;
+};
+$spec = $label( $spec );
 $defs = array_merge( bxp_common_classes(), $p['extra_classes'] ?? [], $p['classes'] ?? [] );
 $used = [];
 $collect = function ( $node ) use ( &$collect, &$used ) { foreach ( (array) ( $node['settings']['_cssGlobalClasses'] ?? [] ) as $c ) { $used[ $c ] = true; } foreach ( $node['children'] ?? [] as $c ) { $collect( $c ); } };

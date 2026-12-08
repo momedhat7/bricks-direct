@@ -31,6 +31,12 @@ Popup settings live in `_bricks_template_settings` with the conditions. A real e
 - Use limits for popups that open by themselves.
 - JS: `bricksOpenPopup( templateId, timeout, { popupContextId, popupContextType } )`. Listen for `bricks/popup/open` and `bricks/ajax/popup/loaded`.
 - 2.5: query loops inside AJAX popups support Load more and infinite scroll.
+- **Close control:** a Button with `tag: button` (an Icon can't be reached with the keyboard), with Hide element targeting the popup, or the selector `.brx-popup` for a reusable close component.
+- **Popup-level triggers** live in `template_interactions`: `showPopup`/`hidePopup` in addition to the normal triggers. For "Hide popup", target a CSS selector, because the popup is already closed.
+- **AJAX popups:** content arrives on open. Context comes from the loop item; set Context type/ID (`{post_id}`, `{term_id}`) for nested loops or components. Never use a repeater row index.
+- **Breakpoints:** "Start display at breakpoint" or "Display on breakpoints". Outside them the popup does not open.
+- An element condition on the popup's **outermost** element removes the whole popup from the page when it fails (e.g. "show before a date").
+- **Map Info Box:** a popup template with `popupIsInfoBox`; it has no own interactions.
 
 ## Checking
 

@@ -46,7 +46,7 @@ function bx_need_bricks() {
 function bx_args( array $args ) {
 	$rest = [];
 	foreach ( $args as $a ) {
-		if ( preg_match( '/^(dry|confirm|force|user|verify|out|only|add)=(.*)$/s', (string) $a, $m ) ) { $GLOBALS['bx_conf'][ $m[1] ] = $m[2]; }
+		if ( preg_match( '/^(dry|confirm|force|user|verify|out|only|add|route|position|anchor|area|assets|images|bundle|source)=(.*)$/s', (string) $a, $m ) ) { $GLOBALS['bx_conf'][ $m[1] ] = $m[2]; }
 		else { $rest[] = $a; }
 	}
 	return $rest;
@@ -99,7 +99,7 @@ function bx_is_live() {
 	$env = function_exists( 'wp_get_environment_type' ) ? wp_get_environment_type() : 'production';
 	if ( in_array( $env, [ 'local', 'development', 'staging' ], true ) ) { return false; }
 	$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
-	return ! preg_match( '/(^localhost$|^127\.|^10\.|^192\.168\.|\.(local|test|localhost|example|invalid|ddev\.site|lndo\.site|wpenv\.local)$)/i', $host );
+	return ! preg_match( '/(^localhost$|^127\.|^10\.|^192\.168\.|\.(local|test|wip|localhost|example|invalid|ddev\.site|lndo\.site|wpenv\.local)$)/i', $host );   /* .wip: Bricks' own list of local TLDs */
 }
 /** Stops writes to a live site unless the run was started with confirm=production (or confirm=<host>). */
 function bx_guard_write( $what ) {
@@ -108,6 +108,39 @@ function bx_guard_write( $what ) {
 	$c = (string) bx_conf( 'confirm', '' );
 	if ( $c === 'production' || $c === $host ) { $GLOBALS['bx_live_ok'] = true; bx_log( "Writing to the live site $host (confirmed)." ); return; }
 	bx_die( "$host looks like a live site (environment type " . wp_get_environment_type() . "). Nothing was written ($what). Make the change on a copy and ship it with build-push.php, or rerun with confirm=production if the user explicitly approved editing this site directly." );
+}
+/**
+ * Bricks 2.5 drafts: warns when the post has an active page draft. Editors who open the builder land in that draft,
+ * so they do not see a live write, and publishing the draft asks them to choose wherever both changed the same element.
+ * Returns the draft row or null.
+ */
+function bx_draft_check( $post_id ) {
+	if ( ! class_exists( '\Bricks\Drafts' ) || ! method_exists( '\Bricks\Drafts', 'page_draft' ) || ! \Bricks\Drafts::enabled() ) { return null; }
+	$d = \Bricks\Drafts::page_draft( (int) $post_id );
+	if ( ! $d ) { return null; }
+	bx_warn( "post $post_id has an active Bricks draft (version " . ( $d['id'] ?? '?' ) . ', updated ' . ( $d['updated_at'] ?? '?' ) . '). This write goes to the live page: editors in the builder see the draft, not this change, and publishing the draft will ask them to choose wherever both touched the same element. To change the draft itself, run the ability with "draft": true (route A).' );
+	return $d;
+}
+/** The _edit_lock values of some posts, taken before an ability call: Bricks abilities wp_set_post_lock() what they write. */
+function bx_lock_snapshot( array $ids ) {
+	$o = [];
+	foreach ( $ids as $id ) { $o[ (int) $id ] = (string) get_post_meta( (int) $id, '_edit_lock', true ); }
+	return $o;
+}
+/**
+ * Puts back locks that an ability set for this same user during the call. Left alone, such a lock looks like an
+ * open builder for 150 s (to bx_lock_check and to WordPress' "is editing" notice). A real builder keeps refreshing
+ * its lock, so it is still caught.
+ */
+function bx_lock_restore( array $snap, $since ) {
+	foreach ( $snap as $id => $old ) {
+		wp_cache_delete( $id, 'post_meta' );
+		$now = (string) get_post_meta( $id, '_edit_lock', true );
+		if ( $now === $old ) { continue; }
+		[ $t, $u ] = array_pad( explode( ':', $now ), 2, 0 );
+		if ( (int) $u !== get_current_user_id() || (int) $t < $since - 1 ) { continue; }
+		if ( $old === '' ) { delete_post_meta( $id, '_edit_lock' ); } else { update_post_meta( $id, '_edit_lock', $old ); }
+	}
 }
 /** Stops when someone has the post open in the builder or editor: their next save would overwrite this change. */
 function bx_lock_check( $post_id, $die = true ) {
@@ -312,7 +345,7 @@ function bx_insert( array &$els, $parent, array $new, $at = null ) {
  * A copy of an element and everything inside it with fresh ids, ready for bx_insert into this or another tree.
  * $taken: ids already used in the target tree. Settings that name copied ids (CSS selectors, interactions) are rewritten too.
  */
-function bx_copy( array $els, $id, array $target_els = [] ) {
+function bx_copy( array $els, $id, array $target_els = [], $keep_css_ids = false ) {
 	$ids = bx_subtree( $els, $id );
 	if ( ! $ids ) { bx_die( "bx_copy: element $id not found" ); }
 	$taken = array_fill_keys( array_merge( array_column( $els, 'id' ), array_column( $target_els, 'id' ) ), true );
@@ -325,10 +358,14 @@ function bx_copy( array $els, $id, array $target_els = [] ) {
 		$e['id'] = $map[ $old ];
 		$e['parent'] = isset( $map[ $e['parent'] ?? '' ] ) ? $map[ $e['parent'] ] : ( $e['parent'] ?? 0 );
 		$e['children'] = array_map( fn( $c ) => $map[ $c ] ?? $c, $e['children'] ?? [] );
-		$json = bx_json( $e['settings'] ?? [] );
-		foreach ( $map as $o => $n ) { $json = str_replace( [ "brxe-$o", "\"$o\"" ], [ "brxe-$n", "\"$n\"" ], $json ); }
-		$e['settings'] = json_decode( $json, true ) ?: [];
-		if ( isset( $e['settings']['_cssId'] ) ) { $e['settings']['_cssId'] .= '-copy'; }
+		foreach ( [ 'settings', 'selectors' ] as $k ) {   /* custom selectors (2.0+) can name copied ids too */
+			if ( ! isset( $e[ $k ] ) || ! is_array( $e[ $k ] ) ) { continue; }
+			$json = bx_json( $e[ $k ] );
+			foreach ( $map as $o => $n ) { $json = str_replace( [ "brxe-$o", "\"$o\"" ], [ "brxe-$n", "\"$n\"" ], $json ); }
+			$e[ $k ] = json_decode( $json, true ) ?: [];
+		}
+		$e['settings'] = $e['settings'] ?? [];
+		if ( isset( $e['settings']['_cssId'] ) && ! $keep_css_ids ) { $e['settings']['_cssId'] .= '-copy'; }
 		$out[] = $e;
 	}
 	return $out;
@@ -410,6 +447,17 @@ function bx_diff_flat( $a, $b, $prefix = '' ) {
 	}
 	return $out;
 }
+/** An envelope value made readable for a diff: custom selectors are keyed by their selector text instead of list position. */
+function bx_env_value( $key, $v ) {
+	if ( $key !== 'selectors' || ! is_array( $v ) ) { return $v; }
+	$o = [];
+	foreach ( $v as $i => $s ) {
+		$k = is_array( $s ) && isset( $s['selector'] ) && is_string( $s['selector'] ) && $s['selector'] !== '' ? $s['selector'] : ( is_array( $s ) && isset( $s['id'] ) ? '#' . $s['id'] : (string) $i );
+		if ( isset( $o[ $k ] ) ) { $k .= ' (' . ( $s['id'] ?? $i ) . ')'; }
+		$o[ $k ] = is_array( $s ) ? array_diff_key( $s, [ 'id' => 1, 'selector' => 1 ] ) : $s;
+	}
+	return $o;
+}
 /** Readable lines describing how $after differs from $before (element trees, id lists or any value). */
 function bx_diff( $before, $after ) {
 	if ( bx_is_tree( $before ) || bx_is_tree( $after ) ) {
@@ -433,6 +481,10 @@ function bx_diff( $before, $after ) {
 			if ( ( $o['parent'] ?? 0 ) != ( $e['parent'] ?? 0 ) ) { $out[] = '~ ' . $name( $e ) . ' moved from ' . ( $o['parent'] ?: 'the top level' ) . ' to ' . ( $e['parent'] ?: 'the top level' ); }
 			foreach ( [ 'name', 'label', 'cid' ] as $k ) { if ( ( $o[ $k ] ?? null ) !== ( $e[ $k ] ?? null ) ) { $out[] = "~ $id $k: " . bx_short( $o[ $k ] ?? null ) . ' → ' . bx_short( $e[ $k ] ?? null ); } }
 			foreach ( bx_diff_flat( $o['settings'] ?? [], $e['settings'] ?? [] ) as $l ) { $out[] = '~ ' . $name( $e ) . ' ' . $l; }
+			/* the rest of the envelope: custom selectors (2.0+), themeStyles, component instance values (properties, variant, slot children) */
+			foreach ( array_diff( array_unique( array_merge( array_keys( $o ), array_keys( $e ) ) ), [ 'id', 'name', 'parent', 'children', 'settings', 'label', 'cid' ] ) as $k ) {
+				foreach ( bx_diff_flat( bx_env_value( $k, $o[ $k ] ?? null ), bx_env_value( $k, $e[ $k ] ?? null ), "$k." ) as $l ) { $out[] = '~ ' . $name( $e ) . ' ' . $l; }
+			}
 			$ca = array_values( array_intersect( $o['children'] ?? [], $e['children'] ?? [] ) ); $cb = array_values( array_intersect( $e['children'] ?? [], $o['children'] ?? [] ) );
 			if ( $ca !== $cb ) { $out[] = '~ ' . $name( $e ) . ' children reordered'; }
 		}
@@ -492,6 +544,17 @@ function bx_restore( $file, array $only = [] ) {
 			$area === 'settings' ? bx_save_settings( (int) $m[1], $v ) : bx_save( (int) $m[1], $area, $v );
 		} elseif ( strpos( $k, 'option:' ) === 0 ) {
 			$name = substr( $k, 7 );
+			if ( $v === null ) {   /* the option did not exist when the backup was taken: remove it again (writing null would store '') */
+				wp_cache_delete( $name, 'options' ); wp_cache_delete( 'alloptions', 'options' );
+				if ( get_option( $name, null ) === null ) { bx_log( "$name: unchanged (absent in the backup and now)" ); continue; }
+				if ( bx_flag( 'dry' ) ) { bx_log( "$name: would be deleted (absent in the backup); DRY RUN" ); continue; }
+				bx_guard_write( "option $name" );
+				delete_option( $name ); wp_cache_delete( $name, 'options' ); wp_cache_delete( 'alloptions', 'options' );
+				if ( get_option( $name, null ) !== null ) { bx_die( "$name: NOT DELETED" ); }
+				bx_log( "$name: deleted (it did not exist when the backup was taken)" );
+				bx_regen_all();
+				continue;
+			}
 			$name === 'bricks_global_classes' ? bx_save_classes( $v ) : bx_save_option( $name, $v );
 		}
 	}
@@ -538,6 +601,7 @@ function bx_save( $post_id, $area, array $els ) {
 	if ( bx_flag( 'dry' ) ) { bx_log( "$label: DRY RUN, nothing written" ); return null; }
 	bx_guard_write( $label );
 	bx_lock_check( $post_id );
+	bx_draft_check( $post_id );
 	$rev = bx_snapshot( $post_id, $area );
 	update_post_meta( $post_id, $key, wp_slash( $els ) );
 	wp_cache_delete( $post_id, 'post_meta' );
@@ -654,6 +718,9 @@ function bx_verify( $post_id, $area = 'content', array $expect = [] ) {
 	$by = array_column( $els, null, 'id' );
 	$problems = []; $notes = [];
 	$url = bx_view_url( $post_id, $area );
+	/* Bricks maintenance / coming-soon mode serves visitors a placeholder (503 or 200), so a logged-out fetch cannot see the page */
+	$mm = (string) ( get_option( 'bricks_global_settings', [] )['maintenanceMode'] ?? '' );
+	if ( $url && in_array( $mm, [ 'maintenance', 'comingSoon' ], true ) ) { $notes[] = "Bricks $mm mode is on, so visitors get its placeholder; checked a server render instead"; $url = null; }
 	if ( $url ) {
 		$r = wp_remote_get( add_query_arg( 'bxv', time(), $url ), [ 'sslverify' => false, 'timeout' => 45, 'headers' => [ 'Cache-Control' => 'no-cache' ] ] );
 		if ( is_wp_error( $r ) ) { bx_warn( "verify: could not fetch $url (" . $r->get_error_message() . '); checking a server render instead' ); $url = null; }

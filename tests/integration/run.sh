@@ -47,6 +47,22 @@ run "dry run" eval-file "$HERE/60-dry.php" dry=1
 run "rendered-page check" eval-file "$HERE/70-verify.php"
 run "diff" eval-file "$HERE/80-diff.php"
 run "recipes" eval-file "$HERE/85-recipes.php"
+echo "== checks from the Academy review"
+run "  fixtures, custom selectors, draft check" eval-file "$HERE/88-academy.php"
+L="$S/lint.php"
+expect_out  "lint: code signed on this site passes" "0 errors" eval-file "$L" file "$BX_TEST_DIR/lint-signed-ok.json"
+expect_stop "lint: an invalid code signature is an error" "INVALID signature" eval-file "$L" file "$BX_TEST_DIR/lint-signed-bad.json"
+expect_stop "lint: unsigned SVG code is an error" "SVG code without a signature" eval-file "$L" file "$BX_TEST_DIR/lint-svg-unsigned.json"
+expect_stop "lint: a query editor signed elsewhere is an error" "query editor has an INVALID signature" eval-file "$L" file "$BX_TEST_DIR/lint-query-bad.json"
+expect_out  "lint: a custom tag Bricks will not render is flagged" "custom tag <form> is not allowed" eval-file "$L" file "$BX_TEST_DIR/lint-tag.json"
+expect_out  "lint: {echo:} outside the allow-list is flagged" "bx_selftest_not_allowed is allowed through" eval-file "$L" file "$BX_TEST_DIR/lint-echo.json"
+expect_stop "lint: custom selectors are checked (token + shape)" "needs id, selector and settings" eval-file "$L" file "$BX_TEST_DIR/lint-selectors.json"
+expect_out  "lint: classes carried in clipboard JSON count as present" "0 errors" eval-file "$L" file "$BX_TEST_DIR/lint-clipboard.json"
+expect_stop "lint: a class that is neither on the site nor in the clipboard is an error" "does not exist" eval-file "$L" file "$BX_TEST_DIR/lint-clipboard-missing.json"
+expect_out  "lint: a Toggle without a selector next to an Offcanvas" "opens the FIRST Offcanvas" eval-file "$L" file "$BX_TEST_DIR/lint-pitfalls.json"
+expect_out  "lint: two \"Is main query\" loops" "query loops are marked" eval-file "$L" file "$BX_TEST_DIR/lint-pitfalls.json"
+run "drafts and global history (2.5)" eval-file "$HERE/89-drafts.php"
+run "  (history, read after the writing process ended)" eval-file "$HERE/90-history-check.php"
 echo "== command-line tools"
 expect_out "dump.php outlines the page" "heading" eval-file "$S/dump.php" "$POST"
 expect_out "dump.php site summary" "CSS loading" eval-file "$S/dump.php" site
@@ -65,6 +81,18 @@ expect_out "build-push with a host swap (dev host -> target host)" "package:" ev
 run "  (target state)" eval-file "$HERE/96-push-target.php"
 run "  (apply on target)" eval-file "$HERE/97-push-apply.php"
 run "  (wrong-site guard)" eval-file "$HERE/98-push-guard.php"
+echo "== template library (Wireframes, Design sets)"
+if "${WP[@]}" eval-file "$S/library.php" list wireframes hero-section-01 >/dev/null 2>&1; then
+	run "  back up shared data" eval-file "$HERE/86-library-backup.php"
+	expect_out "library: lists Bricks' own templates" "hero-section-01" eval-file "$S/library.php" list wireframes hero
+	expect_out "library: show prints the outline and what the site lacks" "variables used" eval-file "$S/library.php" show hero-section-01
+	expect_out "library: dry run plans and writes nothing" "DRY RUN" eval-file "$S/library.php" insert hero-section-01 "$POST" route=direct dry=1
+	expect_out "library: direct insert passes the render check" "content: PASS" eval-file "$S/library.php" insert hero-section-01 "$POST" route=direct position=start
+	expect_out "library: the result lints without errors" " 0 errors" eval-file "$S/lint.php" "$POST"
+	run "  restore shared data" eval-file "$HERE/86-library-restore.php"
+else
+	echo "  skip: this site cannot load Bricks' template library (license or network)"
+fi
 run "cleanup" eval-file "$HERE/99-cleanup.php"
 rm -rf "${BX_TEST_DIR:?}"
 echo

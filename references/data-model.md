@@ -51,7 +51,13 @@ An area is a flat list. The hierarchy comes from `parent` and `children`:
 - `label`: an optional name shown in the builder's structure panel.
 - Component instances carry `cid` (the component id) and the component's property values. Their inner layout comes from the component, so do not give them children of their own.
 
+- **Custom selectors (2.0+):** `selectors` sits next to `settings`: `[ [ 'id' => 'a1b2c3', 'selector' => '& > span', 'settings' => [ …same keys as settings… ], 'label' => '…' ] ]`. Global classes can carry the same list. `bx_diff`, the push review and `lint` all cover it.
+- **Envelope:** the official schema lists eight fields: `id`, `name`, `parent`, `children`, `settings`, `selectors`, `label` and `themeStyles`. Component instances add `cid` and their instance values. Leave unknown envelope fields in place when you edit.
+- **Loop items** don't get the automatic `#brxe-<id>` on the frontend unless a CSS id is set. Target them by class or with Self, never by copied id.
+
 Sections normally sit at the top level. Templates of type `section` can be inserted into pages through the Template element.
+
+**Official schemas.** `bricks academy schema <element>` shows the Academy's JSON schema (keys, control types, options, defaults). `bricks schema <element>` shows the controls of the installed Bricks. Use the installed one when they differ.
 
 ## 3. Setting keys and value shapes
 
@@ -75,6 +81,13 @@ Sections normally sit at the top level. Templates of type `section` can be inser
 - **Conditions (`_conditions`):** a list of OR groups, each a list of AND items. **Interactions (`_interactions`):** a list of trigger/action rows that point at targets. Copy shapes from an element on the site that already has them.
 
 When unsure, set the value once in the builder, read it back with `dump.php`, and copy that.
+
+**Global options at a glance** (from the Academy data model):
+- `bricks_color_palette`: a list of palettes `{ id, name, colors: [ { id, raw: 'var(--primary)', light, dark } ] }`. The Color Manager names variables after the colour (`primary` → `--primary`; shades `--primary-d-1` … and `-l-1` …). `raw` is what settings store.
+- `bricks_breakpoints`: `{ key, label, width, icon }`, one entry with `base: true`. Setting suffixes use `key`.
+- `bricks_pseudo_classes`: a flat list of strings (`[':hover', ':active', ':focus', …]`).
+- `bricks_global_variables`: `{ id, name (no --), value, category }`. Only variables with a name and a non-empty value are output.
+- `bricks_global_filters` (2.5): shared filter definitions; elements link to them by id.
 
 ## 4. Templates and conditions
 
@@ -108,6 +121,18 @@ update_post_meta( $tpl, '_bricks_template_settings', [ 'templateConditions' => [
   - The `code` field runs only with a valid `signature`, which only Bricks can produce. To get one, regenerate code signatures under Bricks > Settings > Custom code, or save the element in the builder. Direct writes to `code` show "signature not valid" until then.
   - Without `executeCode`, everything in the element is shown as a code snippet, not run.
   - For CSS or JS scoped to one page or template, use page settings (`customCss`, `customScripts*`), not a Code element (best-practices.md §1). Keep long CSS in a source file and write it in from a script, so the file stays the source of truth.
+
+**Page settings keys** (`_bricks_page_settings`, from the 2.5 controls): `bodyClasses`, `headerDisabled`, `footerDisabled`, `popupDisabled`, `disableLazyLoad`, `customCss`, `customScriptsHeader`, `customScriptsBodyHeader`, `customScriptsBodyFooter`, `documentTitle`, `metaDescription`, `metaKeywords`, `metaRobots`, `sharingTitle`, `sharingDescription`, `sharingImage`, `onePageNavigation*`, `scrollSnapType`, `scrollSnapSelector`, `scrollSnapAlign`, `scrollMargin`, `scrollPadding`, `scrollSnapStop`, `siteLayout`, `siteBackground`, `contentMargin`.
+- Scripts need `unfiltered_html`.
+- `postTitle` and `postName` are applied by the builder's "Save new title/permalink" button. Change those through WordPress (`wp post update`), not page settings.
+
+**Template settings keys** (`_bricks_template_settings`):
+- `templateConditions` (items: `main`, `exclude`, `hookName`, `hookPriority` for section templates injected at a WordPress action);
+- `templatePreviewType` / `templatePreviewPostId` / `templatePreviewTerm` / `templatePreviewAuthor` / `templatePreviewSearchTerm` (preview only, never a condition);
+- header: `headerPosition`, `headerWidth`, `headerAbsolute`, `headerSticky`, `headerStickyOnScroll`, `headerStickySlideUpAfter`, `headerStickyScrolling*`;
+- footer (2.5): `footerReveal`;
+- popup: `popup*` and `template_interactions`;
+- password: `passwordProtectionSource|Password|BypassLoggedIn|Schedule|StartDate|EndDate`.
 
 ## 7. Nestable elements
 

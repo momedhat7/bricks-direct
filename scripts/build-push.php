@@ -16,6 +16,7 @@
  * template conditions, internal links and Template elements are translated on the target.
  */
 require_once __DIR__ . '/bx.php';
+require_once __DIR__ . '/merge.php';   /* BX_Merge_v1::signed() */
 $a = bx_args( $args ?? [] );
 $only = bx_conf( 'only' ) ? explode( ',', bx_conf( 'only' ) ) : [];
 $add = bx_conf( 'add' ) ? array_map( 'intval', explode( ',', bx_conf( 'add' ) ) ) : [];
@@ -87,6 +88,12 @@ global $wpdb;
 $recent = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT p.ID FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} m ON m.post_id = p.ID WHERE m.meta_key IN ('_bricks_page_content_2','_bricks_page_header_2','_bricks_page_footer_2') AND p.post_type NOT IN ('revision') AND p.post_status <> 'trash' AND p.post_date_gmt > %s", $since ) );
 $forgotten = array_diff( array_map( 'intval', $recent ), $add, array_map( 'intval', array_keys( $posts ) ) );
 foreach ( $forgotten as $id ) { bx_warn( "post $id (\"" . get_the_title( $id ) . "\") was created after the backup and is not in the package. Add it with add=$id if it belongs to this change." ); }
+
+/* signed code travels with its signature, which Bricks made with THIS site's salts (wp_hash) */
+$signed = BX_Merge_v1::signed( array_column( $items, 'new' ) );
+if ( $signed ) {
+	bx_warn( count( $signed ) . ' signed code block(s) in the package (' . implode( ', ', array_unique( array_column( $signed, 'what' ) ) ) . '). Bricks signatures use the WordPress salts, so on a target with other salts this code stops running until it is signed there. The plugin lists them before applying; afterwards run lint on the target pages and have an admin do Bricks > Settings > Custom code: Code review, then sign. For code-heavy templates or components, Bricks\' own Global Import / Export (2.5) re-signs on import.' );
+}
 
 $json = bx_json( [ 'version' => 2, 'built' => gmdate( 'c' ), 'from' => home_url(), 'summary' => implode( '. ', $lines ) . '.', 'posts' => $posts, 'items' => $items ] );
 if ( $from && strpos( $to, $from ) === false && strpos( bx_json( $items ), $from ) !== false ) { bx_die( "the payload still mentions $from after the swap" ); }   /* items only: the 'from' field names the dev site on purpose */

@@ -44,6 +44,20 @@ if ( ! class_exists( 'BX_Merge_v1' ) ) {
 			$s = is_scalar( $v ) || $v === null ? var_export( $v, true ) : json_encode( $v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 			return mb_substr( preg_replace( '/\s+/', ' ', (string) $s ), 0, 140 );
 		}
+		/**
+		 * Signed executable code inside any value: Code element (executeCode), SVG (source: code), query editor.
+		 * Returns [ [ 'what' => …, 'code' => …, 'signature' => … ], … ]. Bricks signs with wp_hash(), so a signature
+		 * only validates on a site with the same WordPress salts.
+		 */
+		public static function signed( $v ) {
+			$out = [];
+			if ( ! is_array( $v ) ) { return $out; }
+			if ( ! empty( $v['executeCode'] ) && isset( $v['code'] ) && is_string( $v['code'] ) && $v['code'] !== '' ) { $out[] = [ 'what' => 'code', 'code' => $v['code'], 'signature' => (string) ( $v['signature'] ?? '' ) ]; }
+			elseif ( ( $v['source'] ?? '' ) === 'code' && isset( $v['code'] ) && is_string( $v['code'] ) && $v['code'] !== '' ) { $out[] = [ 'what' => 'SVG code', 'code' => $v['code'], 'signature' => (string) ( $v['signature'] ?? '' ) ]; }
+			if ( ! empty( $v['useQueryEditor'] ) && isset( $v['queryEditor'] ) && is_string( $v['queryEditor'] ) && $v['queryEditor'] !== '' ) { $out[] = [ 'what' => 'query editor', 'code' => $v['queryEditor'], 'signature' => (string) ( $v['signature'] ?? '' ) ]; }
+			foreach ( $v as $x ) { if ( is_array( $x ) ) { $out = array_merge( $out, self::signed( $x ) ); } }
+			return $out;
+		}
 		public static function is_list( $v ) { return is_array( $v ) && $v && array_values( $v ) === $v && is_array( $v[0] ) && isset( $v[0]['id'] ); }
 
 		/* leaf-by-leaf merge of an associative array */
@@ -166,6 +180,10 @@ if ( ! class_exists( 'BX_Merge_v1' ) ) {
 					$o = $A[ $id ];
 					if ( ( $o['children'] ?? null ) !== ( $x['children'] ?? null ) ) { $out[] = '~ ' . $nm( $x ) . ' children'; }
 					foreach ( self::diff_flat( $o['settings'] ?? [], $x['settings'] ?? [] ) as $l ) { $out[] = '~ ' . $nm( $x ) . ' ' . $l; }
+					/* the rest of the envelope (custom selectors, label, themeStyles, component instance values) */
+					foreach ( array_diff( array_unique( array_merge( array_keys( $o ), array_keys( $x ) ) ), [ 'id', 'parent', 'children', 'settings' ] ) as $k ) {
+						foreach ( self::diff_flat( $o[ $k ] ?? null, $x[ $k ] ?? null ) as $l ) { $out[] = '~ ' . $nm( $x ) . " $k" . ( strpos( $l, ': ' ) === 0 ? '' : '.' ) . $l; }
+					}
 				}
 			} else {
 				$out = self::diff_flat( $a, $b );

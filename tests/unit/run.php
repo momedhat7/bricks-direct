@@ -45,6 +45,16 @@ ok( bx_diff( [ [ 'id' => 'c1', 'name' => 'card', 'settings' => [] ] ], [ [ 'id' 
 $mv = $tree; $mv[1]['children'] = [ 'p00001', 'h00001' ];
 ok( in_array( '~ container con001 children reordered', bx_diff( $tree, $mv ), true ), 'diff: reorder' );
 
+$sel = $tree; $sel[2]['selectors'] = [ [ 'id' => 's1', 'selector' => '& > span', 'settings' => [ '_typography' => [ 'color' => [ 'hex' => '#111' ] ] ] ] ];
+$sel2 = $sel; $sel2[2]['selectors'][0]['settings']['_typography']['color']['hex'] = '#222';
+ok( in_array( '~ heading h00001 #hero-title selectors.& > span.settings._typography.color.hex: "#111" → "#222"', bx_diff( $sel, $sel2 ), true ), 'diff: custom selectors (2.0+) are shown, keyed by selector' );
+ok( (bool) array_filter( bx_diff( $tree, $sel ), fn( $l ) => strpos( $l, 'selectors.& > span' ) !== false ), 'diff: an added custom selector is shown' );
+ok( (bool) array_filter( BX_Merge_v1::diff( $sel, $sel2 ), fn( $l ) => strpos( $l, 'selectors' ) !== false && strpos( $l, '#222' ) !== false ), 'merge review diff: custom selectors are shown' );
+
+$sc = [ el( 'c00001', 'code', 0, [], [ 'executeCode' => true, 'code' => '<?php echo 1; ?>', 'signature' => 'abc' ] ), el( 'v00001', 'svg', 0, [], [ 'source' => 'code', 'code' => '<svg/>' ] ), el( 'q00001', 'block', 0, [], [ 'hasLoop' => true, 'query' => [ 'useQueryEditor' => true, 'queryEditor' => 'return [];', 'signature' => 'x' ] ] ), el( 't00001', 'code', 0, [], [ 'code' => '<b>shown, not run</b>' ] ) ];
+$sg = BX_Merge_v1::signed( $sc );
+ok( count( $sg ) === 3 && array_column( $sg, 'what' ) === [ 'code', 'SVG code', 'query editor' ], 'signed code: Code, SVG code and query editor are found; display-only code is not' );
+
 /* ---- merge ---- */
 $m = new BX_Merge_v1();
 $r = $m->settings( [ 'a' => 1, 'b' => 1 ], [ 'a' => 2, 'b' => 1 ], [ 'a' => 1, 'b' => 3 ], 'x' );

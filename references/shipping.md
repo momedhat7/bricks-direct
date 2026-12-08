@@ -44,6 +44,23 @@ The plugin also registers `wp <slug> plan|apply|undo` for targets with WP-CLI.
 
 **Conflicts.** Each conflict names the resource, the element and the setting path. Ask the user which value should win. Then either change the dev copy to match the target and rebuild, or ask them to revert that one setting on the target.
 
+### Signed code travels badly
+
+- Bricks signs executable code with `wp_hash()`, so a signature validates only where the WordPress salts match.
+  - `push-build` warns when the package carries Code-element PHP, SVG code or query-editor PHP.
+  - The plugin's review lists the blocks whose signatures fail on the target **before** anything is written.
+- After applying:
+  1. `bricks lint <post>` on the target shows every invalid signature.
+  2. An admin reviews and signs them: Bricks › Settings › Custom code: Code review, then sign.
+- Bricks' own **Global Import / Export** (builder › Settings › Import / Export, 2.5) re-signs code on import, for users who may execute code. It suits code-heavy templates and components. It matches items by name or id, and defaults to "Keep existing" on conflicts.
+- Remote templates and components never trust source signatures.
+
+### When the target uses 2.5 drafts
+
+- The plugin writes live, like any direct write.
+- Pages with an active draft will ask their editors to resolve conflicts when the draft is published.
+- Check first: `wp bricks drafts list --status=active`.
+
 ## Option 2: transfer packages (abilities on both sites)
 
 `export-transfer-package` → `inspect-transfer-package` → `import-transfer-package` moves whole resources: templates, classes, components and more. It replaces rather than merges, so use it for new resources, or for ones nobody edits on the target.

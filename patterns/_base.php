@@ -31,12 +31,15 @@ function bxp_btn( $text, $url = '#', $style = 'primary', $outline = false ) {
 }
 /** a secondary action as an underlined text link: it inherits the text colour, so its contrast never depends on the brand colour (outline buttons do) */
 function bxp_link( $text, $url = '#' ) { return [ 'name' => 'text-link', 'settings' => [ 'text' => $text, 'link' => [ 'type' => 'external', 'url' => $url ], '_cssGlobalClasses' => [ 'bxp-link' ] ] ]; }
+/** an eyebrow that sits AFTER the heading in the DOM (headings open the section) and is lifted above it visually, as Bricks' wireframes do (brxw-tagline) */
+function bxp_tagline( $text ) { return [ 'name' => 'text-basic', 'settings' => [ 'text' => $text, 'tag' => 'p', '_cssGlobalClasses' => [ 'bxp-eyebrow', 'bxp-tagline' ] ] ]; }
 /** the shared classes every pattern may use */
 function bxp_common_classes() {
 	return [
 		'bxp-section' => bxp_section(),
 		'bxp-intro'   => bxp_intro(),
 		'bxp-eyebrow' => [ '_typography' => [ 'font-size' => '0.8125rem', 'letter-spacing' => '0.08em', 'text-transform' => 'uppercase', 'font-weight' => '600', 'color' => bxp_muted( 80 ) ] ],
+		'bxp-tagline' => [ '_order' => '-1' ],
 		'bxp-title'   => [ '_typography' => [ 'font-size' => 'clamp(1.75rem, 2.5vw + 1rem, 2.75rem)', 'line-height' => '1.15' ] ],
 		'bxp-lead'    => [ '_typography' => [ 'font-size' => 'clamp(1.0625rem, 0.5vw + 0.95rem, 1.25rem)', 'line-height' => '1.6', 'color' => bxp_muted() ] ],
 		'bxp-text'    => [ '_typography' => [ 'line-height' => '1.6', 'color' => bxp_muted() ] ],

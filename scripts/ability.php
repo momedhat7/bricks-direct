@@ -94,12 +94,14 @@ if ( ! $readonly ) {
 		bx_guard_write( "ability $name" );
 		/* every post the input names, at any depth (commit-exact-site-edits nests them inside operations) */
 		$pids = [];
-		$walk = function ( $v ) use ( &$walk, &$pids ) { if ( ! is_array( $v ) ) { return; } foreach ( $v as $k => $x ) { if ( in_array( $k, [ 'postId', 'post_id' ], true ) && is_numeric( $x ) ) { $pids[ (int) $x ] = true; } elseif ( is_array( $x ) ) { $walk( $x ); } } };
+		$walk = function ( $v ) use ( &$walk, &$pids ) { if ( ! is_array( $v ) ) { return; } foreach ( $v as $k => $x ) { if ( in_array( $k, [ 'postId', 'post_id', 'targetPostId', 'templateId' ], true ) && is_numeric( $x ) ) { $pids[ (int) $x ] = true; } elseif ( is_array( $x ) ) { $walk( $x ); } } };
 		$walk( $input );
 		foreach ( array_keys( $pids ) as $pid ) { bx_lock_check( $pid ); }
 	}
 }
+$lock_snap = ! empty( $pids ) ? bx_lock_snapshot( array_keys( $pids ) ) : []; $lock_since = time();
 $r = $a->execute( $input );
+if ( $lock_snap ) { bx_lock_restore( $lock_snap, $lock_since ); }   /* abilities lock what they write; don't leave it looking like an open builder */
 if ( is_wp_error( $r ) ) {
 	$out = [ 'error' => $r->get_error_code(), 'message' => $r->get_error_message(), 'data' => $r->get_error_data() ];
 	fwrite( STDOUT, wp_json_encode( $out, $J ) . "\n" );
