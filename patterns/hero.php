@@ -6,7 +6,7 @@ bx_pattern( 'hero', [
 		'bxp-hero' => [ '_padding' => bxp_box( bxp_v( 'hero-space', 'clamp(4.5rem, 12vw, 9rem)' ), bxp_v( 'gutter', 'clamp(1rem, 4vw, 2rem)' ) ) ],
 		'bxp-hero__inner' => [ '_direction' => 'column', '_rowGap' => '1.25rem', '_widthMax' => '48rem' ],
 		'bxp-hero__actions' => [ '_margin' => [ 'top' => '0.5rem' ] ],
-		'bxp-hero__title' => [ '_typography' => [ 'font-size' => 'clamp(2.5rem, 4.5vw + 1rem, 4.75rem)', 'line-height' => '1.04', 'letter-spacing' => '-0.02em' ] ],
+		'bxp-hero__title' => [ '_typography' => [ 'font-size' => bxp_t( 'brxw-text-4xl', 'clamp(2.5rem, 4.5vw + 1rem, 4.75rem)' ), 'line-height' => '1.04', 'letter-spacing' => '-0.02em' ] ],
 	],
 	'build' => fn() => [ 'name' => 'section', 'label' => 'Hero', 'settings' => [ '_cssGlobalClasses' => [ 'bxp-hero' ] ], 'children' => [
 		[ 'name' => 'container', 'children' => [

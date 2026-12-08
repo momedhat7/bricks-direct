@@ -17,6 +17,7 @@ $put( 'lint-signed-bad.json', [ $el( 'sig002', 'code', [ 'executeCode' => true, 
 $put( 'lint-svg-unsigned.json', [ $el( 'svg001', 'svg', [ 'source' => 'code', 'code' => '<svg viewBox="0 0 1 1"></svg>' ] ) ] );
 $put( 'lint-query-bad.json', [ $el( 'qry001', 'block', [ 'hasLoop' => true, 'query' => [ 'useQueryEditor' => true, 'queryEditor' => 'return [ "post_type" => "post" ];', 'signature' => 'not-from-this-site' ] ] ) ] );
 $put( 'lint-tag.json', [ $el( 'tag001', 'block', [ 'tag' => 'custom', 'customTag' => 'form' ] ) ] );
+$put( 'lint-link.json', [ $el( 'lnk001', 'heading', [ 'text' => 'x', 'link' => [ 'type' => 'dynamic', 'dynamicData' => '{post_url}' ] ] ) ] );
 $put( 'lint-echo.json', [ $el( 'ech001', 'text-basic', [ 'text' => 'Hi {echo:bx_selftest_not_allowed}' ] ) ] );
 $put( 'lint-selectors.json', [ [ 'id' => 'sel001', 'name' => 'heading', 'parent' => 0, 'children' => [], 'settings' => [ 'text' => 'x' ], 'selectors' => [ [ 'id' => 'a1b2c3', 'selector' => '& span', 'settings' => [ '_cssCustom' => '%root% span { color: red; }' ] ], [ 'selector' => '' ] ] ] ] );
 $put( 'lint-pitfalls.json', [

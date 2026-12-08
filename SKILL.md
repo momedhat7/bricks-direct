@@ -135,8 +135,9 @@ Run `node scripts/css-rules.js <url> <selector> [width] [property]` before any o
 - **How Bricks builds:** `references/structure.md` holds the conventions measured across those 247 templates (classes not element styles, BEM per section, labels, theme-style rhythm, grid variables, heading-first DOM order). Follow them when building from scratch.
 
 - **Patterns** (`bricks pattern list`): hero, features, cta, faq, pricing, testimonials, team, contact, blog-loop, header, footer and popup-newsletter.
-  - They use `bxp-` global classes and native controls, inherit the site's theme styles, and can be tuned with `--bxp-*` variables.
-  - Each one is verified by `tests/patterns/run.sh`: lint, render, axe and overflow at three widths.
+  - They use `bxp-` global classes and native controls, inherit the site's theme styles, and can be tuned with `--bxp-*` variables. On sites with Bricks' `--brxw-*` tokens they adopt those.
+  - They follow Bricks' own conventions: labelled wrappers, heading-first order, card lists as `ul`/`li`, whole-card links, and `aria-hidden` decorative icons.
+  - Each one is verified by `tests/patterns/run.sh`: lint, render, axe, overflow at three widths, and the semantics in the rendered HTML.
   - Install with `bricks pattern <name> <post>`. Header, footer and popup are created with `new` as draft templates with no conditions. `clipboard <file>` gives JSON to paste into the builder.
 - **Recipes:**
   - `recipes/replace.php`: sitewide text or URL replace, including JSON strings inside settings; previews until `apply=1`;

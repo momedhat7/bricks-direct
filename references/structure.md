@@ -91,4 +91,10 @@ bricks library insert faq-section-01 120 route=direct dry=1       # route B plan
 
 - Copy the skeleton, the BEM class naming, labels, variable-driven grids and spacing, and the tagline order.
 - If the site already uses the `brxw-` tokens, after any library insert, reuse them instead of inventing parallel ones (`get-design-context` or `bricks dump site` shows them).
-- Patterns in `patterns/` follow these conventions.
+- Patterns in `patterns/` follow these conventions:
+  - labels;
+  - heading-first order (`bxp-tagline`);
+  - `ul`/`li` card lists with `bxp-list-none`;
+  - stretched-link cards (`bxp-card--link` + `bxp-stretched-link`);
+  - `aria-hidden` decorative icons;
+  - `--brxw-*` tokens used when the site has them.

@@ -1,7 +1,7 @@
 {
   "name": "bricks-direct",
   "owner": { "name": "momedhat7", "url": "https://github.com/momedhat7" },
-  "metadata": { "description": "Bricks Builder skill that works without MCP: official abilities over WP-CLI, guarded direct edits, lint, patterns, and three-way-merge shipping.", "version": "1.1.0" },
+  "metadata": { "description": "Bricks Builder skill that works without MCP: official abilities over WP-CLI, guarded direct edits, lint, patterns, and three-way-merge shipping.", "version": "1.1.1" },
   "plugins": [
     {
       "name": "bricks-direct",

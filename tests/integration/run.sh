@@ -55,6 +55,7 @@ expect_stop "lint: an invalid code signature is an error" "INVALID signature" ev
 expect_stop "lint: unsigned SVG code is an error" "SVG code without a signature" eval-file "$L" file "$BX_TEST_DIR/lint-svg-unsigned.json"
 expect_stop "lint: a query editor signed elsewhere is an error" "query editor has an INVALID signature" eval-file "$L" file "$BX_TEST_DIR/lint-query-bad.json"
 expect_out  "lint: a custom tag Bricks will not render is flagged" "custom tag <form> is not allowed" eval-file "$L" file "$BX_TEST_DIR/lint-tag.json"
+expect_out  "lint: a link type Bricks does not render is flagged" "is not one Bricks renders" eval-file "$L" file "$BX_TEST_DIR/lint-link.json"
 expect_out  "lint: {echo:} outside the allow-list is flagged" "bx_selftest_not_allowed is allowed through" eval-file "$L" file "$BX_TEST_DIR/lint-echo.json"
 expect_stop "lint: custom selectors are checked (token + shape)" "needs id, selector and settings" eval-file "$L" file "$BX_TEST_DIR/lint-selectors.json"
 expect_out  "lint: classes carried in clipboard JSON count as present" "0 errors" eval-file "$L" file "$BX_TEST_DIR/lint-clipboard.json"

@@ -25,6 +25,16 @@ for name in $("$B" -t "$T" pattern list 2>/dev/null | awk '{print $1}'); do
 		root=$("$B" -t "$T" dump "$target" "$([ "$type" = popup ] && echo content || echo "$type")" 2>/dev/null | sed -n '2s/^[a-z-]* \([a-z0-9]\{6\}\).*/\1/p'); scope="#brxe-$root"
 		[ "$(h html "$URL" "brxe-$root")" = FOUND ]; ok $? "renders on a page its conditions match"
 	fi
+	# semantics carried over from Bricks' own templates (references/structure.md)
+	case $name in
+		features|pricing|team|blog-loop) [ "$(h match "$URL" '<ul[^>]*bxp-list-none[^>]*>\s*<li')" = FOUND ]; ok $? "cards are a list (ul.bxp-list-none > li)" ;;
+		footer) [ "$(h match "$URL" '<ul[^>]*bxp-footer__links[^>]*>\s*<li')" = FOUND ]; ok $? "footer links are a list" ;;
+		faq) [ "$(h match "$URL" '<i[^>]*aria-hidden="true"|<svg[^>]*aria-hidden="true"')" = FOUND ]; ok $? "accordion icons are hidden from screen readers" ;;
+	esac
+	if [ "$name" = blog-loop ]; then
+		[ "$(h match "$URL" 'bxp-stretched-link[^"]*"[^>]*>\s*<a[^>]*href=')" = FOUND ]; ok $? "whole-card link: the stretched title link has an href"
+		if [ "$(h match "$URL" 'class="[^"]*bxp-post__img')" = FOUND ]; then [ "$(h match "$URL" '<figure[^>]*bxp-post__img')" = FOUND ]; ok $? "post image is a figure"; fi
+	fi
 	"$B" -t "$T" lint "$target" >/tmp/bx-lint.$$ 2>&1; ok $? "lint: no errors"; grep -E "warn" /tmp/bx-lint.$$ | sed 's/^/      /' | head -5
 	if [ "$type" != popup ]; then
 		node "$A11Y" "$URL" 375,768,1280 "$scope" >/tmp/bx-a11y.$$ 2>&1; ok $? "accessibility and overflow at 375/768/1280"; grep -vE "^[0-9]+px: 0 serious/critical, 0 minor$" /tmp/bx-a11y.$$ | head -6 | sed 's/^/      /'
