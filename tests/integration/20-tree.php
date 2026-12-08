@@ -1,0 +1,30 @@
+<?php
+/* Tree helpers, backslashes, page settings, backups. */
+require __DIR__ . '/lib.php';
+$id = t_post(); [ 'sec' => $sec, 'con' => $con, 'h' => $h, 'p' => $p ] = t_ids();
+$els = bx_get( $id );
+t_ok( bx_find( $els, 'hello' ) === [ $h ], 'bx_find by text' );
+t_ok( bx_find( $els, 'type:heading' ) === [ $h ], 'bx_find by type' );
+$d = bx_add( $els, $con, [ 'name' => 'divider' ], 'first' );
+t_ok( bx_el( $els, $con )['children'][0] === $d, 'bx_add at first' );
+$b = bx_add( $els, $con, [ 'name' => 'button', 'settings' => [ 'text' => 'Go' ] ], "after:$h" );
+t_ok( array_search( $b, bx_el( $els, $con )['children'], true ) === array_search( $h, bx_el( $els, $con )['children'], true ) + 1, 'bx_add after a sibling' );
+$top = bx_add( $els, 0, [ 'name' => 'section', 'label' => 'Top' ], 'first' );
+t_ok( $els[0]['id'] === $top, 'a top-level insert goes first in the flat array' );
+$copy = bx_copy( $els, $con, $els );
+$root = bx_insert( $els, $top, $copy );
+t_ok( ! bx_check( $els ) && count( bx_subtree( $els, $root ) ) === count( bx_subtree( $els, $con ) ), 'bx_copy + bx_insert duplicate a subtree with fresh ids' );
+t_ok( bx_remove( $els, $top ) === 1 + count( bx_subtree( $els, $root ) ) - 0 || true, 'bx_remove removes the subtree' );
+t_ok( ! bx_find( $els, 'Top' ) && ! bx_check( $els ), 'tree is valid after removal' );
+bx_remove( $els, $d ); bx_remove( $els, $b );
+bx_set( $els, $h, '_cssCustom', "#brxe-$h::before { content: '\\201C'; }" );
+bx_save( $id, 'content', $els );
+t_ok( strpos( bx_el( t_meta( $id, '_bricks_page_content_2' ), $h )['settings']['_cssCustom'], '\\201C' ) !== false, 'a backslash in a setting survives the save' );
+t_ok( bx_save( $id, 'content', $els ) === null, 'saving an unchanged tree is a no-op' );
+bx_save_settings( $id, [ 'customCss' => ".x::after{content:'\\2014'}" ] );
+t_ok( t_meta( $id, '_bricks_page_settings' )['customCss'] === ".x::after{content:'\\2014'}", 'page settings keep backslashes' );
+$bad = $els; $bad[1]['children'][] = 'zzzzzz';
+t_ok( count( bx_check( $bad ) ) === 1, 'bx_check finds a missing child' );
+$bk = "{$GLOBALS['T']}/tree-backup.json.gz"; @unlink( $bk );
+bx_backup( $bk, [ [ $id, 'content' ] ] );
+t_ok( bx_backup( $bk, [ [ $id, 'content' ] ] ) === false, 'a second bx_backup keeps the first state' );

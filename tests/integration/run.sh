@@ -1,0 +1,72 @@
+#!/bin/bash
+# Integration tests against a real Bricks 2.4+ site. Use a local or staging copy, never a live site.
+# They create draft pages titled "bx selftest (delete me)" and delete them at the end.
+#
+#   tests/integration/run.sh <wp command...>
+#   tests/integration/run.sh scripts/local-wp.sh my-site
+#   tests/integration/run.sh wp --path=/var/www/site
+set -u
+[ $# -gt 0 ] || { echo "usage: run.sh <wp command...>"; exit 2; }
+WP=("$@")
+HERE=$(cd "$(dirname "$0")" && pwd); S=$(cd "$HERE/../../scripts" && pwd)
+export BX_TEST_DIR; BX_TEST_DIR=$(mktemp -d)
+pass=0; fail=0
+
+tally() { while IFS= read -r l; do case "$l" in PASS*) pass=$((pass + 1)); echo "  $l" ;; FAIL*) fail=$((fail + 1)); echo "  $l" ;; Error:*|*Fatal*) fail=$((fail + 1)); echo "  FAIL $l" ;; esac; done; }
+run() { echo "== $1"; shift; tally < <("${WP[@]}" "$@" 2>&1); }
+# expect_stop <name> <pattern> <wp args...>: the command must exit non-zero with <pattern> in its output
+expect_stop() {
+	local name=$1 pat=$2 out code; shift 2
+	out=$("${WP[@]}" "$@" 2>&1); code=$?
+	if [ $code -ne 0 ] && grep -q -- "$pat" <<<"$out"; then pass=$((pass + 1)); echo "  PASS $name"
+	else fail=$((fail + 1)); echo "  FAIL $name (exit $code)"; tail -5 <<<"$out" | sed 's/^/      /'; fi
+}
+# expect_out <name> <pattern> <wp args...>: the command must exit 0 with <pattern> in its output
+expect_out() {
+	local name=$1 pat=$2 out code; shift 2
+	out=$("${WP[@]}" "$@" 2>&1); code=$?
+	if [ $code -eq 0 ] && grep -q -- "$pat" <<<"$out"; then pass=$((pass + 1)); echo "  PASS $name"
+	else fail=$((fail + 1)); echo "  FAIL $name (exit $code)"; tail -5 <<<"$out" | sed 's/^/      /'; fi
+}
+
+echo "Site: $("${WP[@]}" eval 'echo home_url(), " | Bricks ", defined("BRICKS_VERSION") ? BRICKS_VERSION : "missing";' 2>&1 | tail -1)"
+run "setup" eval-file "$HERE/10-setup.php"
+POST=$(cat "$BX_TEST_DIR/post" 2>/dev/null) || { echo "setup failed"; exit 1; }
+run "tree helpers and saving" eval-file "$HERE/20-tree.php"
+echo "== safety"
+expect_stop "compare-and-swap refuses to overwrite a newer save" "changed in the database" eval-file "$HERE/30-cas.php"
+run "  (state after)" eval-file "$HERE/31-cas-after.php"
+expect_stop "an open builder stops the save" "open in the builder" eval-file "$HERE/40-lock.php"
+run "  (force=1)" eval-file "$HERE/40-lock.php" force=1
+export BX_ASSUME_LIVE=1
+expect_stop "a live site needs confirm=production" "looks like a live site" eval-file "$HERE/50-live.php"
+run "  (confirm=production)" eval-file "$HERE/50-live.php" confirm=production
+expect_stop "abilities that write are guarded on a live site too" "looks like a live site" eval-file "$S/ability.php" run update-element "{\"postId\":$POST,\"elementId\":\"x\",\"settings\":{}}"
+unset BX_ASSUME_LIVE
+run "dry run" eval-file "$HERE/60-dry.php" dry=1
+run "rendered-page check" eval-file "$HERE/70-verify.php"
+run "diff" eval-file "$HERE/80-diff.php"
+run "recipes" eval-file "$HERE/85-recipes.php"
+echo "== command-line tools"
+expect_out "dump.php outlines the page" "heading" eval-file "$S/dump.php" "$POST"
+expect_out "dump.php site summary" "CSS loading" eval-file "$S/dump.php" site
+expect_out "schema.php reads controls from this Bricks" "_padding" eval-file "$S/schema.php" heading padding
+expect_out "diff.php reports changes since a backup" "changes since the backup" eval-file "$S/diff.php" "$BX_TEST_DIR/tree-backup.json.gz"
+expect_out "verify.php passes a clean page" "PASS" eval-file "$S/verify.php" "$POST"
+expect_out "ability.php status" "abilities registered" eval-file "$S/ability.php" status
+echo "== push package"
+PREP=$("${WP[@]}" eval-file "$HERE/95-push-prepare.php" 2>&1); ADD=$(sed -n 's/^ADD=//p' <<<"$PREP")
+[ -n "$ADD" ] && { pass=$((pass + 1)); echo "  PASS push: dev changes made"; } || { fail=$((fail + 1)); echo "  FAIL push: prepare"; tail -5 <<<"$PREP"; }
+HOME_URL=$("${WP[@]}" option get home 2>&1 | tail -1)
+expect_out "build-push packages page + new posts" "package:" eval-file "$S/build-push.php" "$BX_TEST_DIR/push-backup.json.gz" "$BX_TEST_DIR/out" bx-selftest "$HOME_URL" "add=$ADD"
+expect_out "build-push for another site" "package:" eval-file "$S/build-push.php" "$BX_TEST_DIR/push-backup.json.gz" "$BX_TEST_DIR/out2" bx-guardtest https://elsewhere.example "add=$ADD"
+DEVHOST=$(sed -E 's#^https?://([^/]+).*#\1#' <<<"$HOME_URL")
+expect_out "build-push with a host swap (dev host -> target host)" "package:" eval-file "$S/build-push.php" "$BX_TEST_DIR/push-backup.json.gz" "$BX_TEST_DIR/out3" bx-swaptest https://swapped.example "$DEVHOST" swapped.example "add=$ADD"
+run "  (target state)" eval-file "$HERE/96-push-target.php"
+run "  (apply on target)" eval-file "$HERE/97-push-apply.php"
+run "  (wrong-site guard)" eval-file "$HERE/98-push-guard.php"
+run "cleanup" eval-file "$HERE/99-cleanup.php"
+rm -rf "${BX_TEST_DIR:?}"
+echo
+echo "$pass passed, $fail failed"
+[ "$fail" -eq 0 ]

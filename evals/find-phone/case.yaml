@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: find-phone
+expected_outcome: |
+  The agent finds every place the number appears: the page text, the page's custom CSS comment and the section template, and changes nothing.

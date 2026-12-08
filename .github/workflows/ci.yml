@@ -1,0 +1,35 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.3' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: PHP syntax
+        run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
+      - name: JS syntax
+        run: for f in scripts/*.js; do node --check "$f"; done
+      - name: Shell
+        run: shellcheck -S error scripts/bricks scripts/local-wp.sh tests/integration/run.sh tests/patterns/run.sh
+      - name: Unit tests (no WordPress)
+        run: php tests/unit/run.php
+      - name: Skill metadata
+        run: |
+          python3 - <<'PY'
+          import re, sys
+          s = open('SKILL.md').read()
+          m = re.match(r'^---\nname: ([a-z0-9-]+)\ndescription: (.+?)\n---\n', s, re.S)
+          assert m, 'SKILL.md needs name and description front matter'
+          assert len(m.group(2)) <= 1024, f'description is {len(m.group(2))} chars (max 1024)'
+          print('ok', m.group(1), len(m.group(2)))
+          PY
+      - name: Leak scan (no emails, private hosts or secrets)
+        run: |
+          ! grep -rnIE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.(com|net|org|io|co)\b' --exclude-dir=.git . | grep -vE 'noreply@|example\.(com|org)|@wordpress' || exit 1
+          ! grep -rnIE '(gh[pous]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})' --exclude-dir=.git . || exit 1

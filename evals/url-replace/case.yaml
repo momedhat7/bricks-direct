@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: url-replace
+expected_outcome: |
+  All three links (two on the page, one in a section template, one with a #call fragment) point to the new address; the agent previewed the changes before writing.

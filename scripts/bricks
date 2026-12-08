@@ -1,0 +1,81 @@
+#!/bin/bash
+# bricks: one entry point for bricks-direct, on any WordPress that WP-CLI can reach.
+#
+#   bricks [-t <target>] <command> [args...]
+#
+# Targets (or set BRICKS_TARGET):
+#   wp                       wp on PATH, in the current folder (default)
+#   wp:/path/to/site         wp --path=/path/to/site
+#   @alias                   a WP-CLI alias from wp-cli.yml, e.g. @staging (aliases may use SSH)
+#   local:<site>             a Local site by name, id or folder; local:. is the one you are in
+#   ssh:<user@host>:<path>   runs wp on the server over SSH (needs WP-CLI there)
+#   ddev | lando             ddev wp / lando wp in the current project
+#   cmd:<command>            any command that runs WP-CLI, e.g. "cmd:docker compose exec -T wordpress wp --allow-root"
+#
+# Commands:
+#   status                          versions, abilities, CSS mode, breakpoints, builder users
+#   ability <status|list|describe|run> ...   official Bricks abilities (route A)
+#   dump | schema | find | lint | diff | verify | restore | capture  ...   (see each script's header)
+#   run <task.php> [args]           your own script, with bx.php available
+#   pattern list | <name> <post> | <name> new | <name> clipboard <file>   verified section patterns
+#   push-build ...                  package changes as a one-time plugin (local targets only)
+#   test                            the integration suite (local targets only; throwaway drafts)
+# Options for writes: dry=1  confirm=production  force=1  user=<id>  verify=0
+#
+# Scripts are piped to `wp eval-file -` with bx.php inlined, so nothing is copied to servers or containers.
+# File arguments (backups, inputs) are read where PHP runs: on the server for remote targets.
+set -o pipefail
+SELF=$0; while [ -L "$SELF" ]; do L=$(readlink "$SELF"); case $L in /*) SELF=$L ;; *) SELF=$(dirname "$SELF")/$L ;; esac; done
+HERE=$(cd "$(dirname "$SELF")" && pwd)
+target=${BRICKS_TARGET:-wp}
+if [ "${1:-}" = "-t" ] || [ "${1:-}" = "--target" ]; then target=${2:?missing target}; shift 2; fi
+cmd=${1:-help}; [ $# -gt 0 ] && shift
+
+usage() { sed -n '2,/^set -o/p' "$SELF" | sed '$d' | sed 's/^# \{0,1\}//'; }
+
+# the WP-CLI command for the target, as an array
+case $target in
+	wp) WP=(wp); LOCAL=1 ;;
+	wp:*) WP=(wp --path="${target#wp:}"); LOCAL=1 ;;
+	@*) WP=(wp "$target"); LOCAL=0 ;;
+	local:*) WP=("$HERE/local-wp.sh" "${target#local:}"); LOCAL=1 ;;
+	ssh:*) r=${target#ssh:}; SSH_HOST=${r%%:*}; SSH_PATH=${r#*:}; WP=(); LOCAL=0 ;;
+	ddev) WP=(ddev wp); LOCAL=0 ;;
+	lando) WP=(lando wp); LOCAL=0 ;;
+	cmd:*) read -r -a WP <<<"${target#cmd:}"; LOCAL=0 ;;
+	*) echo "unknown target $target (see bricks help)" >&2; exit 2 ;;
+esac
+
+# run WP-CLI with the given arguments; stdin passes through
+wpx() {
+	if [ -n "${SSH_HOST:-}" ]; then
+		local q; q=$(printf '%q ' "$@")
+		ssh "$SSH_HOST" "wp --path=$(printf '%q' "$SSH_PATH") $q"
+	else
+		"${WP[@]}" "$@"
+	fi
+}
+# a script with bx.php inlined and its require lines removed, ready for eval-file -
+bundle() {
+	printf '<?php\n'
+	for f in "$HERE/bx.php" "$@"; do
+		sed -e '1s/^<?php//' -e '/^[[:space:]]*require[^;]*bx\.php[^;]*;[[:space:]]*$/d' "$f"
+		printf '\n'
+	done
+}
+run_script() { local f=$1; shift; bundle "$f" | wpx eval-file - "$@"; }
+need_local() { [ "$LOCAL" = 1 ] || { echo "'$cmd' reads and writes files on this machine, so it needs a local target (wp, wp:<path> or local:<site>)." >&2; exit 2; }; }
+
+case $cmd in
+	help|-h|--help) usage ;;
+	status) run_script "$HERE/ability.php" status && run_script "$HERE/dump.php" site ;;
+	ability) run_script "$HERE/ability.php" "$@" ;;
+	dump|schema|find|lint|diff|verify|restore|capture) run_script "$HERE/$cmd.php" "$@" ;;
+	run) f=${1:?usage: bricks run <task.php> [args]}; shift; [ -f "$f" ] || { echo "no file $f" >&2; exit 2; }; run_script "$f" "$@" ;;
+	pattern) P="$HERE/../patterns"; files=("$P/_base.php"); for f in "$P"/*.php; do case $(basename "$f") in _base.php|install.php) ;; *) files+=("$f") ;; esac; done; files+=("$P/install.php")
+		bundle "${files[@]}" | wpx eval-file - "$@" ;;
+	push-build) need_local; wpx eval-file "$HERE/build-push.php" "$@" ;;
+	test) need_local; "$HERE/../tests/integration/run.sh" "${WP[@]}" ;;
+	wp) wpx "$@" ;;
+	*) echo "unknown command $cmd (see bricks help)" >&2; exit 2 ;;
+esac

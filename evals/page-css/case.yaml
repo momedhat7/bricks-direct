@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: page-css
+expected_outcome: |
+  The value is set the Bricks way and only on that page: on the heading's own typography control, or in that page's Page Settings > Custom Code with a real selector; not in a Code element, not a global class, not %root%.

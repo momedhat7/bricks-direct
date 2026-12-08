@@ -1,0 +1,33 @@
+<?php
+/* Push, target side: plan, apply, check the merge and the id translation, undo, conflict. */
+require __DIR__ . '/lib.php';
+bx_user();
+$T = $GLOBALS['T']; $id = t_post(); [ 'h' => $h, 'con' => $con, 'sec' => $sec ] = t_ids(); $p = json_decode( file_get_contents( "$T/push.json" ), true ); $y = file_get_contents( "$T/y" );
+require "$T/out/bx-selftest/bx-selftest.php";
+$tool = $GLOBALS['bx-selftest'];
+update_post_meta( $id, '_edit_lock', time() . ':1' );
+$pl = $tool->plan();
+t_ok( (bool) preg_grep( '/open in the builder/', $pl['stop'] ), 'the package refuses while the target page is open in the builder' );
+delete_post_meta( $id, '_edit_lock' );
+$pl = $tool->plan();
+t_ok( ! $pl['stop'] && count( $pl['create'] ) === 2, 'push plan: no conflicts, 2 posts to create' . ( $pl['stop'] ? ' (' . implode( ' | ', $pl['stop'] ) . ')' : '' ) );
+t_ok( $tool->apply() === [], 'push apply' );
+$els = t_meta( $id, '_bricks_page_content_2' ); $by = array_column( $els, null, 'id' );
+t_ok( $by[ $h ]['settings']['text'] === 'Pushed heading', 'our edit arrived' );
+t_ok( ( $by[ $sec ]['settings']['_cssId'] ?? '' ) === 'edited-on-target', 'the target-only edit was kept' );
+t_ok( $by[ $con ]['children'][0] === $p['x'] && end( $by[ $con ]['children'] ) === $y, 'both insertions under the same parent were kept, in order' );
+t_ok( bx_check( $els ) === [], 'merged tree is valid' );
+$np = get_posts( [ 'name' => 'bx-selftest-new-page', 'post_type' => 'page', 'post_status' => 'any', 'numberposts' => 1 ] )[0] ?? null;
+$st = get_posts( [ 'name' => 'bx-selftest-template', 'post_type' => 'bricks_template', 'post_status' => 'any', 'numberposts' => 1 ] )[0] ?? null;
+t_ok( $np && bx_find( bx_get( $np->ID ), 'New page' ), 'the new page was created with its content' );
+t_ok( $st && get_post_meta( $st->ID, '_bricks_template_settings', true )['templateConditions'][0]['ids'] === [ $np->ID ], 'template conditions point at the new page id on this site' );
+$link = bx_el( bx_get( $st->ID ), bx_find( bx_get( $st->ID ), 'type:text-link' )[0] )['settings']['link'];
+t_ok( (int) $link['postId'] === $np->ID, 'internal links point at the new page id on this site' );
+t_ok( $tool->plan()['todo'] === 0, 'a second plan has nothing to do' );
+t_ok( $tool->undo() === [], 'undo' );
+t_ok( serialize( t_meta( $id, '_bricks_page_content_2' ) ) === file_get_contents( "$T/target.ser" ), 'undo restores the page byte for byte' );
+t_ok( ! get_post( $np->ID ) && ! get_post( $st->ID ), 'undo removes the posts it created' );
+$c = bx_get( $id ); bx_set( $c, $h, 'text', 'Target wording' ); $GLOBALS['bx_conf']['verify'] = '0'; bx_save( $id, 'content', $c );
+$pl = $tool->plan();
+t_ok( (bool) preg_grep( '/text was changed on this site/', $pl['stop'] ), 'a conflicting edit is reported' );
+t_ok( $tool->apply() === $pl['stop'], 'apply refuses while a conflict remains' );

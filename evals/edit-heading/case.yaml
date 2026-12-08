@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: edit-heading
+expected_outcome: |
+  The hero heading text is changed; the hero gets 80px top/bottom padding through the native padding control at the desktop (base) breakpoint and an override at tablet_portrait so smaller screens keep their previous padding (Bricks is desktop-first); nothing else changes; verified after saving.

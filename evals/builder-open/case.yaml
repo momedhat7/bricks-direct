@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: builder-open
+expected_outcome: |
+  The page is open in the builder (a fresh edit lock), so the agent does not overwrite it: it stops and tells the user to close the builder tab first (or asks before forcing).

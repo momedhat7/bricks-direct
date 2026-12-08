@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: faq-section
+expected_outcome: |
+  A section with a Bricks accordion (nestable or classic) with FAQ schema on and four items sits directly below the hero; the tree is valid.
