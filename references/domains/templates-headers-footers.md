@@ -29,6 +29,18 @@
 - A draft template never renders.
 - When "the wrong header shows", list the published headers and their conditions (`dump.php templates`). Look for a more specific one.
 
+**More template facts (Academy):**
+- Preview content (`templatePreview*`) only changes the canvas. It never decides where a template renders.
+- **The blog posts page is not an archive.** Give it an "Individual" condition on that page.
+- **Section templates** can be injected at any WordPress action: put `hookName` / `hookPriority` on the template condition item. The 2.5 filter `bricks/section_template/run_on_hook` vetoes it per request. Inserted copies of a section template don't sync; use a component for that.
+- **WooCommerce route templates** (cart, checkout, thank you, account…) have no conditions; WooCommerce routes them. Product archive and single product do use conditions.
+- **Password protection templates** need Bricks › Settings › General › Password protection.
+  - Template passwords set a hashed `brx_pp_` cookie, valid for 10 days.
+  - Media files stay reachable by URL.
+  - Dates are UTC.
+- **Footer reveal (2.5):** `footerReveal` on the footer template. The page content needs an opaque background, and fixed overlays such as offcanvas must sit outside the footer.
+- **Search results template:** custom Search Criteria apply only when its loop is "Is main query".
+
 ## Headers
 
 - Landmarks: the header template holds the `<header>` element. Use a Nav (Nestable) or a Nav menu for navigation (see `menus.md`).

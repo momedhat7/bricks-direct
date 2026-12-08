@@ -65,6 +65,21 @@ How styles stack, from weakest to strongest: theme style → global class → pa
 - Prefer page-level or element-level CSS and JS whenever PHP is not needed.
 - `execute-php` and persistent PHP authoring abilities stay off unless `BRICKS_ENABLE_PHP_ABILITIES` is defined. Do not enable them for routine work; WP-CLI already gives you PHP.
 
+- **What signatures cover:**
+  - Code elements with Execute code (PHP and HTML);
+  - SVG elements with Source "Code";
+  - Query editor (PHP) code;
+  - component query properties;
+  - global query records.
+- **Signatures are `wp_hash()` of the code, so they depend on the site's salts.**
+  - Code moved to a site with other salts, by migration or by a push package, stops running ("Invalid signature") until it is signed there.
+  - `lint` flags missing and invalid signatures on the site it runs on.
+- **Never sign code on the user's behalf.** Manual signing is the security checkpoint ("a database-only compromise must not become code execution"). Write the code, then ask an admin to review it and sign it.
+  - In bulk: Bricks › Settings › Custom code: Code review, then Regenerate code signatures.
+  - Leave `BRICKS_DANGEROUSLY_AUTO_SIGN_*` off.
+- `{echo:fn}` runs only functions on the `bricks/code/echo_function_names` allow-list. Allow single function names, not broad patterns.
+- Custom HTML tags (`tag: custom`) must be in `wp_kses_allowed_html('post')` or the `bricks/allowed_html_tags` filter. Otherwise Bricks silently renders the default tag (`form` and `select` are not allowed by default).
+
 ## 7. Settings to leave alone
 
 - **Cascade layer:** keep it on. Disabling it is "strongly discouraged".
@@ -79,11 +94,65 @@ How styles stack, from weakest to strongest: theme style → global class → pa
 - Publishing merges element by element with the live page and reports conflicts. Direct live edits are not silently lost, but expect conflict prompts.
 - When the site has drafts enabled and the change needs client approval, prefer a draft (route A: `create-version`, `review-draft`, `list-review-links`, `publish-draft`) over a live edit.
 
-## 9. Accessibility and semantics (built in, not bolted on)
+- **Route B and drafts:** a direct write goes to the live page. If the page has an active draft, `bx_save` warns: editors in the builder see the draft, not your change. Work in the draft with route A (`"draft": true`), or tell the user.
+- **Undo for shared data:** 2.5 records every change to classes, variables, palettes, theme styles, components, global queries and filters in **global data revisions**, including route-B writes (source "WP-CLI").
+  - `wp bricks history list globalClasses [<id>]` → `show <entry>` → `restore <entry> --user=<admin>`. `rebuild <resource> --at="…"` replaces a whole collection, so take a backup first.
+  - Not covered: custom fonts, breakpoints, class locks.
+- **Draft CLI:**
+  - `wp bricks drafts list --status=all --format=json`;
+  - `review <id>` (ready / same / conflict);
+  - `publish <id> --user=<admin> [--keep-live|--keep-draft=resource:itemId]`;
+  - `discard <id>`.
+  - `publish` and `discard` run without a prompt: confirm with the user first.
+
+## 9. Build like Bricks' own templates
+
+The conventions of all 247 library templates (`structure.md`):
+- classes, not element styles;
+- one BEM namespace per section;
+- labelled wrappers, and no CSS ids;
+- section rhythm in the theme style;
+- fluid variables, then one `mobile_landscape` override;
+- grids through `--grid-N` variables;
+- the heading before its tagline in the DOM;
+- card lists as `ul`/`li` with a list reset;
+- whole-card links by stretching one inner link.
+
+To start from one of them, use `bricks library`.
+
+## 10. Layout and loading habits (Academy)
+
+- **Layout elements:**
+  - Section: `section`, flex, full width.
+  - Container: flex, width from the theme style (1100 px by default).
+  - Block: flex, 100%.
+  - Div: no preset.
+  - CSS columns (2.5) need `display: block`.
+- **Query loops:**
+  - One loop per archive or search template is "Is main query", and pagination targets it.
+  - Secondary loops get "Disable query merge".
+  - Paginated sorts get ID as a tie-breaker.
+  - No `-1` on big sites.
+  - "No found rows" when you don't paginate.
+- **The hero loads first:**
+  - The hero Image gets `loading: eager`.
+  - A hero background gets 2.5's background **Preload**, or **Disable lazy load**.
+  - Everything below the fold stays lazy.
+- **Custom-field images:** return an attachment ID or object, not a URL. URLs make Bricks call `attachment_url_to_postid` on every render.
+- **Blog page:** the WordPress posts page is **not** an archive. A template for it needs the condition "Individual" on that page.
+- **Show element** interactions set `display:block` as a fallback, which breaks flex and grid. Toggle a class instead (Toggle attribute, key `class`).
+- **Theme styles load "most specific" by default.** Broad styles vanish on pages that have a more specific one, unless the loading method is "Load all matching".
+
+## 11. Accessibility and semantics (built in, not bolted on)
 
 - One `h1` per page and headings in order. Set heading levels with the `tag` setting, not by visual size.
 - Real links use the native `link` setting; buttons that act use a `button` tag. Never fake links with custom attributes.
 - Images need alt text: the media library's alt (used when `altText` is empty) or `altText` on the element (check with `schema.php image alt`). Decorative images get an empty alt.
 - Landmarks: headers in header templates and footers in footer templates. The page body goes in the content area and needs no extra `<main>`, because Bricks adds one.
 - Keep focus styles visible, and make text contrast meet WCAG AA. `scripts/a11y.js` checks a page and reports the colours involved.
+- Close buttons in popups and offcanvas panels are Buttons with `tag: button` (an Icon is not reachable by keyboard; a Button without a link renders a `span`).
+- Bulleted text lists: use the Div element for `ul`/`ol`/`li`. Block is `display:flex`, which removes the markers. Card lists built from Block or Container `ul`/`li` with a list-reset class are fine; that is how Bricks' own wireframes do it.
+- Form fields: labels stay visible or are at least programmatic. 2.5 field descriptions are wired with `aria-describedby` automatically.
+- Background images are decorative. An image that carries meaning is an Image element with alt text.
+- Linked SVG: custom attributes land on the `<svg>`, not the link. Label the link with the SVG's link `ariaLabel`.
 - Outline (ghost) buttons use the brand colour as their text colour. A light brand colour such as yellow or pastel fails contrast on white. Prefer a solid button, or an underlined text link that inherits the text colour.

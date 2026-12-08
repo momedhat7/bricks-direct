@@ -11,7 +11,20 @@
   - Actions: `show`, `hide`, `click`, `setAttribute`, `removeAttribute`, `toggleAttribute` (+ `actionAttributeKey` / `actionAttributeValue`; use key `class` to toggle a class), `startAnimation` (+ `animationType`, `animationDuration`, `animationDelay`), `scrollTo` (+ `scrollToOffset`), `loadMore` (+ `loadMoreQuery`), `javascript` (+ `jsFunction`, `jsFunctionArgs`), `toggleOffCanvas`, `openAddress` / `closeAddress`, `clearForm`, `storageAdd` / `storageRemove` / `storageCount`.
   - Target: `self`, `custom` (+ `targetSelector`) or `popup` (+ `templateId`).
   - Options: `runOnce`, and `interactionConditions` with `interactionConditionsRelation`.
-  - 2.5 adds more, such as Set text and Copy to clipboard. `ability.php describe update-element-interactions` shows the list for the installed version.
+  - **2.4 and 2.5 keys** (from the 2.5 source):
+    - Triggers: `copySuccess` and `copyFail` (2.5), `filterSubmitStart` and `filterSubmitEnd` (2.4), `mouseleaveWindow`.
+    - Viewport options: `visibilityThreshold` (0–100, 2.4) and `rootMargin`.
+    - `disablePreventDefault` on click.
+    - Woo triggers: `wooAddedToCart`, `wooAddingToCart`, `wooRemovedFromCart`, `wooCartContentsChanged` (2.4), `wooUpdateCart`, `wooCouponApplied`, `wooCouponError` (2.5), `wooCouponRemoved`.
+    - Popup templates add `showPopup` and `hidePopup`.
+  - **2.5 actions:**
+    - `setText` + `actionText` (`%copyText%` inside copy triggers);
+    - `copyToClipboard` + `copySource` (`custom` with `copyText`, or `element` with `copySelector`);
+    - `sliderPlayback` + `sliderPlaybackAction` (pause|resume|toggle);
+    - `lottie` + `lottieAction`; `loadMoreGallery`; `checkoutStep`;
+    - `animationRepeat` (`-1` is infinite and never fires Animation end).
+  - `ability.php describe update-element-interactions` shows the list for the installed version.
+  - Interactions on a **global class** are merged into every element that uses it.
 - **Gotchas (Academy):**
   - Interactions run only on the frontend, not in the builder canvas.
   - "A CSS selector matches every element on the page." Inside loops, use Self, or a class with care. Loop items have no unique `#brxe-` id.
@@ -29,6 +42,14 @@
   '_conditions' => [ [ [ 'id' => 'ksidan', 'key' => 'post_id', 'compare' => '==', 'value' => '2682' ] ] ]
   ```
   To require A and (B or C), repeat A in both sets: `[ [A, B], [A, C] ]`.
+- **Keys:**
+  - post: `post_id`, `post_title`, `post_parent`, `post_status`, `post_author`, `post_date`, `featured_image`;
+  - user: `user_logged_in`, `user_id`, `user_role`, `user_registered`;
+  - date and time: `date`, `time`, `datetime`, `weekday` (site timezone);
+  - other: `dynamic_data` (+ the tag in `dynamic_data`), `browser`, `operating_system`, `current_url`, `referer`;
+  - 2.5: `cookie` (compare `==`, `!=`, `exists`, `not_exists`; value comparisons are case-sensitive) and `inner_content` (compare `empty` / `empty_not`, value = a descendant element id);
+  - Woo: `woo_product_*`, and 2.4's `woo_checkout_*` / `woo_order_*`.
+- **Compare:** `==` (the default when empty), `!=`, `>=`, `<=`, `>`, `<`, `contains`, `contains_not`, `empty`, `empty_not`.
 - **Gotchas (Academy):**
   - Conditions are checked on the server. Elements that fail are **absent from the HTML**, but the builder still shows them.
   - Conditions don't replace permissions for sensitive data.

@@ -62,12 +62,16 @@ SKILL.md                  the agent's instructions
 scripts/bricks            single entry point (targets, bundling)
 scripts/bx.php            safe-edit library: compare-and-swap, guards, diff, revision, read-back, render check, nestables
 scripts/ability.php       run, list and describe official Bricks abilities
+scripts/academy.php       search and read the Bricks Academy (and its JSON schemas) from the terminal
+scripts/library.php       Bricks' own Wireframes (180) and Design sets (67): list, show, insert (official ability or guarded direct)
 scripts/{dump,find,lint,schema,capture,diff,verify,restore}.php
 scripts/build-push.php    + assets/push-plugin.php + scripts/merge.php: three-way-merge shipping
 scripts/{a11y,boxes,css-rules}.js   axe and overflow, layout regression, winning CSS rule
 patterns/                 12 verified sections and templates
 recipes/                  replace, copy-section, extract-class, unused-classes, clone-template
-references/               best practice (from the Bricks Academy), data model, CSS traps, shipping, 11 area playbooks
+references/               best practice (from the Bricks Academy), data model, CSS traps, shipping, 11 area playbooks,
+                          Academy page map, index of 291 PHP hooks, frontend JS events and asset handles,
+                          and how Bricks builds its own 247 templates (structure.md)
 tests/                    unit (no WordPress), integration and pattern suites
 ```
 
@@ -79,6 +83,7 @@ Every route-B write goes through `bx_save`, in this order:
 3. **Diff:** prints the change. `dry=1` stops here.
 4. **Live-site guard:** a production environment with a public host needs `confirm=production`.
 5. **Editor lock:** refuses while the post is open in an editor.
+   - **Draft check (2.5):** warns when the page has an active Bricks draft, whose editors won't see a live write.
 6. **Revision.**
 7. **Write as a builder-capable user,** because Bricks silently drops writes from anyone else.
 8. **Read back.**
@@ -91,8 +96,11 @@ Abilities run through the same live-site guard and editor lock. `SECURITY.md` ex
 
 | Bricks | Unit (no WP) | Integration | Patterns |
 |---|---|---|---|
-| 2.4.6 (WordPress 7.1, PHP 8.4) | 40 / 40 | 70 / 70 | 38 / 38 |
-| 2.5-rc (WordPress 7.0.1, PHP 8.4) | 40 / 40 | 70 / 70 | 38 / 38 |
+| 2.5-rc (WordPress 7.0.1, PHP 8.4) | 44 / 44 | 101 / 101 | 38 / 38 |
+| 2.4.6 (WordPress 7.1, PHP 8.4) | 44 / 44 | 94 / 94 | 38 / 38 |
+
+- The 2.5-only checks (draft warning, global data revisions) skip themselves on 2.4.
+- The template-library checks run when the site can load Bricks' library, which needs a license. They put the site's design data back exactly.
 
 - **Run them yourself:** `php tests/unit/run.php`, `scripts/bricks -t local:<site> test`, `tests/patterns/run.sh local:<site>`. They create throwaway drafts and clean up after themselves, but use a copy, never a live site.
 - **Safety tests:** each one is mutation-checked. Switching the guard off makes its test fail.

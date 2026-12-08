@@ -89,6 +89,9 @@ class BX_PUSH_CLASS {
 			$merged = $m->value( $base, $new, $cur, $it['label'] );
 			if ( BX_Merge_v1::is_list( $merged ) && isset( $merged[0]['children'] ) ) { foreach ( BX_Merge_v1::new_tree_problems( $cur, $merged ) as $p ) { $stop[] = "{$it['label']}: $p"; } }
 			$lines[ $it['label'] ] = BX_Merge_v1::diff( $cur, $merged );
+			/* signed code from the dev site validates here only if both sites share WordPress salts */
+			$bad = array_filter( BX_Merge_v1::signed( $new ), fn( $c ) => $c['signature'] === '' || ! hash_equals( wp_hash( $c['code'] ), $c['signature'] ) );
+			if ( $bad ) { array_unshift( $lines[ $it['label'] ], 'NOTE: ' . count( $bad ) . ' signed code block(s) (' . implode( ', ', array_unique( array_column( $bad, 'what' ) ) ) . ') will not run on this site until an admin reviews and signs them (Bricks > Settings > Custom code: Code review, then sign). The update itself is safe to apply.' ); }
 			$w[] = $w0 + [ 'old' => $raw, 'new' => maybe_serialize( $merged ), 'label' => $it['label'] ];
 		}
 		return [ 'stop' => array_merge( $stop, $m->stop ), 'todo' => $m->todo + count( $create ), 'done' => $m->done, 'w' => $w, 'create' => $create, 'lines' => $lines ];

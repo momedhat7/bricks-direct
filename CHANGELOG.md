@@ -1,5 +1,66 @@
 # Changelog
 
+## 1.1.0 (2026-12)
+
+Everything the Bricks Academy (all 854 pages, December 2026) says that changes how an agent should work, turned into checks, tools and references.
+
+- **Academy lookup:** `bricks academy search | read | schema | hooks`. It searches the Academy's own content index, prints any page or section as Markdown, and shows the official JSON schema of an element, without a browser or MCP. It is cached for 7 days.
+- **Diffs show custom selectors:** element-level `selectors` (Bricks 2.0+), labels and component values now appear in `bx_diff` and in the push plugin's review. Before this, a change to a custom selector showed up as no change.
+- **Draft check (2.5):** `bx_save` warns when the page has an active Bricks draft. Editors working in the draft would not see a live write.
+- **Signed code across sites:**
+  - `push-build` warns when a package carries Code, SVG or query-editor code.
+  - The plugin's review lists the blocks whose signatures won't validate on the target, because its WordPress salts differ.
+- **Lint:**
+  - New errors: missing or invalid signatures for Code, SVG code and query-editor PHP; malformed custom selectors.
+  - New warnings:
+    - custom HTML tags Bricks silently replaces;
+    - `{echo:}` functions not on the allow-list;
+    - deprecated HTML and global elements;
+    - a Block used as `ul`/`li`;
+    - a Toggle that will open the wrong Offcanvas;
+    - more than one "Is main query" loop.
+- **Verify:** recognises Bricks maintenance and coming-soon mode and checks a server render instead of failing on a 503.
+- **Template library:** `bricks library list | show | insert` gives agents all of Bricks' own templates (180 wireframes, 67 design-set pages) without the builder.
+  - Route A runs the official `insert-remote-template`.
+  - Route B imports only missing classes, variables and palettes. The site's same-named classes keep their styles, and images become placeholders.
+  - Both clean the class ids that Bricks' own library data references but never defines.
+  - Tested by inserting into throwaway pages and restoring the site's design data byte for byte.
+- **`references/structure.md`:** the conventions measured across all 247 templates (4,206 + 3,157 elements):
+  - classes rather than element styles (11 of 4,206 elements carry their own);
+  - BEM per section, labelled wrappers, no CSS ids;
+  - section rhythm in the theme style; fluid variables, then mainly `mobile_landscape`;
+  - `--grid-N` variables, heading-first DOM order with the tagline lifted, card lists with a list reset, stretched-link cards;
+  - the full token set and a stored theme-style example.
+- **Lint, calibrated against Bricks' own templates:** all 247 were linted, and each rule that fired was checked.
+  - Dropped: "Block as a list" (Bricks builds card lists that way on purpose).
+  - Narrowed: the Toggle and Offcanvas rule, to the ambiguous cases the Academy names.
+  - Unregistered elements now say what enables them (Query filters, WooCommerce).
+  - Clipboard JSON counts its own `globalClasses`.
+- **Ability lock fix:** Bricks abilities `wp_set_post_lock()` the posts they write, which made the next route-B write look like an open builder for 150 s. The runner now puts back locks the call set for the same user. Its lock check also covers `targetPostId` and `templateId` inputs.
+- **Patterns follow Bricks' conventions:**
+  - wrappers and text roles get labels;
+  - hero and feature headings come before their tagline (`bxp-tagline`, order -1);
+  - the last element-level styles moved into classes.
+- **Restore fix:** an option that did not exist when a backup was taken is now deleted on restore.
+  - Before, restore wrote `null`, which WordPress stores as `''`. The read-back failed, the restore stopped halfway, and on 2.4.6 the `''` variables option broke page renders.
+  - Found by the 2.4.6 library test. A new integration test covers it.
+- **Library on 2.4:** images become clean placeholders. Before, they kept the source site's attachment id, so the Image rendered nothing.
+- `bx_copy` also renames copied ids inside custom selectors.
+- **Docs corrected from the source:** theme-style conditions live at `settings.conditions.conditions`. Library theme styles arrive without conditions.
+- **Live-site guard:** `.wip` hosts count as local, as in Bricks' own list.
+- **Popup pattern:** a visible "No thanks" close button (a real `<button>`), checked in a browser.
+- **References:**
+  - new: `academy.md` (page map), `hooks.md` (291 hooks), `frontend-js.md` (events, helpers, asset handles);
+  - extended: the data model (envelope, page and template setting keys, global options), best practice (signatures, drafts and global-history CLI, layout and loading habits), shipping, CSS, and all 11 playbooks with 2.4 and 2.5 behaviour and exact keys from the 2.5 source.
+- **Tests:**
+  - 44 unit tests, including mutation-checked ones for the selector diff and signed-code detection.
+  - Integration: 101 checks on 2.5-rc and 94 on 2.4.6 (the 2.5-only checks skip themselves). New:
+    - lint rules against real signatures, and custom selectors through `bx_save`;
+    - the draft warning (mutation-checked), and route-B class writes appearing in global data revisions as WP-CLI changes;
+    - the template library (list, show, dry run, insert, lint, and an exact restore of design data);
+    - restore of an absent option.
+  - 38 pattern checks on both versions.
+
 ## 1.0.0 (2026-12)
 
 First public release.
