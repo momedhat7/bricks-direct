@@ -41,7 +41,11 @@ run "  (force=1)" eval-file "$HERE/40-lock.php" force=1
 export BX_ASSUME_LIVE=1
 expect_stop "a live site needs confirm=production" "looks like a live site" eval-file "$HERE/50-live.php"
 run "  (confirm=production)" eval-file "$HERE/50-live.php" confirm=production
-expect_stop "abilities that write are guarded on a live site too" "looks like a live site" eval-file "$S/ability.php" run update-element "{\"postId\":$POST,\"elementId\":\"x\",\"settings\":{}}"
+if "${WP[@]}" eval-file "$S/ability.php" describe update-element >/dev/null 2>&1; then
+	expect_stop "abilities that write are guarded on a live site too" "looks like a live site" eval-file "$S/ability.php" run update-element "{\"postId\":$POST,\"elementId\":\"x\",\"settings\":{}}"
+else
+	echo "  skip: no bricks/update-element ability on this site (off under Bricks > Settings > AI?), so its live-site guard cannot be exercised"
+fi
 unset BX_ASSUME_LIVE
 run "dry run" eval-file "$HERE/60-dry.php" dry=1
 run "rendered-page check" eval-file "$HERE/70-verify.php"
@@ -62,6 +66,15 @@ expect_out  "lint: classes carried in clipboard JSON count as present" "0 errors
 expect_stop "lint: a class that is neither on the site nor in the clipboard is an error" "does not exist" eval-file "$L" file "$BX_TEST_DIR/lint-clipboard-missing.json"
 expect_out  "lint: a Toggle without a selector next to an Offcanvas" "opens the FIRST Offcanvas" eval-file "$L" file "$BX_TEST_DIR/lint-pitfalls.json"
 expect_out  "lint: two \"Is main query\" loops" "query loops are marked" eval-file "$L" file "$BX_TEST_DIR/lint-pitfalls.json"
+echo "== native controls"
+run "  setup" eval-file "$HERE/91-native-prepare.php"
+NPOST=$(cat "$BX_TEST_DIR/native-post" 2>/dev/null)
+expect_out  "lint: page CSS that styles the page points to bricks native" "native controls first" eval-file "$L" "$NPOST"
+expect_out  "native: report first, nothing written" "REPORT ONLY" eval-file "$S/native.php" "$NPOST"
+expect_out  "native: apply" "Next: bricks lint" eval-file "$S/native.php" "$NPOST" apply
+expect_out  "native: class mode" "native _padding" eval-file "$S/native.php" class:bx-selftest-n-btn apply as=button
+run "  (results)" eval-file "$HERE/92-native-check.php"
+expect_out  "native: the converted page lints without errors" " 0 errors" eval-file "$L" "$NPOST"
 run "drafts and global history (2.5)" eval-file "$HERE/89-drafts.php"
 run "  (history, read after the writing process ended)" eval-file "$HERE/90-history-check.php"
 echo "== command-line tools"
@@ -79,6 +92,7 @@ expect_out "build-push packages page + new posts" "package:" eval-file "$S/build
 expect_out "build-push for another site" "package:" eval-file "$S/build-push.php" "$BX_TEST_DIR/push-backup.json.gz" "$BX_TEST_DIR/out2" bx-guardtest https://elsewhere.example "add=$ADD"
 DEVHOST=$(sed -E 's#^https?://([^/]+).*#\1#' <<<"$HOME_URL")
 expect_out "build-push with a host swap (dev host -> target host)" "package:" eval-file "$S/build-push.php" "$BX_TEST_DIR/push-backup.json.gz" "$BX_TEST_DIR/out3" bx-swaptest https://swapped.example "$DEVHOST" swapped.example "add=$ADD"
+expect_out "build-push: only= keeps the posts named in add=" "bx selftest new page (" eval-file "$S/build-push.php" "$BX_TEST_DIR/push-backup.json.gz" "$BX_TEST_DIR/out4" bx-onlytest "$HOME_URL" "only=post:$POST:_bricks_page_content_2" "add=$ADD"
 run "  (target state)" eval-file "$HERE/96-push-target.php"
 run "  (apply on target)" eval-file "$HERE/97-push-apply.php"
 run "  (wrong-site guard)" eval-file "$HERE/98-push-guard.php"

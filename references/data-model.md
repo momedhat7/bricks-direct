@@ -91,6 +91,10 @@ When unsure, set the value once in the builder, read it back with `dump.php`, an
 - `bricks_global_variables`: `{ id, name (no --), value, category }`. Only variables with a name and a non-empty value are output.
 - `bricks_global_filters` (2.5): shared filter definitions; elements link to them by id.
 
+- **Typography** (`_typography`): `font-family` holds one family, `fallback` the rest of the stack; `text-wrap` (`balance`, `pretty`…) exists since 1.11.1.
+- **Transform** (`_transform`): `rotateX/Y/Z` and `skewX/Y` are written with `intval()` + `deg`, so only whole degrees survive.
+- **Grid placement** (`_gridItemColumnSpan`, `_gridItemRowSpan`) is a control of layout elements only; `_gridItemJustifySelf` also exists on images. Check with `bricks schema <element> gridItem`.
+
 ## 4. Templates and conditions
 
 ```php
@@ -104,6 +108,8 @@ update_post_meta( $tpl, '_bricks_template_settings', [ 'templateConditions' => [
 - When no template's conditions match, Bricks falls back to the first published template of that type, unless "Disable default templates" (`defaultTemplatesDisabled`) is on. So a header with no conditions can still be the site's header. `dump.php templates` lists conditions.
 - A template's elements live in the area that matches its type: header templates in `_bricks_page_header_2`, footers in `_bricks_page_footer_2`, everything else in `_bricks_page_content_2`.
 
+- **Date and time conditions** (`date`, `time`, `datetime`) compare against `current_time()`, the site's timezone (Settings › General, UTC unless set). `date` compares `Y-m-d` strings. For "until the end of Dec 31 in New York" (UTC-5) on a UTC site, use `{"key":"datetime","compare":"<","value":"2027-01-01 05:00"}`. A page cache keeps serving the old result until it is cleared.
+
 ## 5. Global classes and other global data
 
 - **Class:** `[ 'id' => 'a1b2c3', 'name' => 'card', 'settings' => [ …same keys as elements… ], 'modified' => time(), 'user_id' => 1 ]`.
@@ -115,9 +121,13 @@ update_post_meta( $tpl, '_bricks_template_settings', [ 'templateConditions' => [
 - **Theme styles** apply only when `conditions` are set; use `[ [ 'main' => 'any' ] ]` for sitewide. Free CSS goes in the theme style's `css` group, under `stylesheet`.
 - **Palettes:** a legacy `hex` on a colour can win over its `light` value. After you change a colour, check the rendered `--bricks-color-<id>`.
 
+- **Native class CSS** is printed as `.class.brxe-<element type>`, one class heavier than the class's own custom CSS (`css.md`, trap 10).
+- **Breakpoints:** `\Bricks\Breakpoints::get_breakpoints()`; custom ones live in the `bricks_breakpoints` option and only count while `customBreakpoints` is on in `bricks_global_settings`.
+
 ## 6. Page settings and the Code element
 
 - **`_bricks_page_settings`:** `customCss`, `customScriptsHeader`, `customScriptsBodyHeader`, `customScriptsBodyFooter`, plus SEO and body-class keys. Save it with `bx_save_settings`. It slashes the value and confirms backslashes survived.
+  - Bricks prints the page scripts and the global ones (Bricks > Settings > Custom code) through `stripslashes_deep` (`includes/assets.php`, `includes/frontend.php`). A backslash that is stored correctly still vanishes on the page: `/\s+/` arrives as `/s+/`, `\p{L}` as `p{L}`, and the script runs without an error but does the wrong thing. Write these scripts without backslashes, for example build a regex from `String.fromCharCode(92)`. This is also why the global scripts on many sites are stored with `\'` around every quote.
 - **Code element:** `code` (HTML/PHP), `cssCode`, `javascriptCode`, `executeCode`, `signature`.
   - With `executeCode` set, `cssCode` and `javascriptCode` are printed as real `<style>`/`<script>` without a signature.
   - The `code` field runs only with a valid `signature`, which only Bricks can produce. To get one, regenerate code signatures under Bricks > Settings > Custom code, or save the element in the builder. Direct writes to `code` show "signature not valid" until then.

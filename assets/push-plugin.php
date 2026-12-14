@@ -31,8 +31,13 @@ class BX_PUSH_CLASS {
 
 	/* ---------- posts: match by id, then by type + slug ---------- */
 	private function resolve( $dev_id ) {
+		global $wpdb;
 		$d = $this->payload()['posts'][ $dev_id ] ?? null;
 		if ( ! $d ) { return null; }
+		if ( $d['type'] === 'attachment' && ! empty( $d['file'] ) ) {   /* media: the same file in the uploads folder */
+			$hit = $wpdb->get_var( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_wp_attached_file' AND meta_value = %s LIMIT 1", $d['file'] ) );
+			return $hit ? (int) $hit : null;
+		}
 		$p = get_post( (int) $dev_id );
 		if ( $p && $p->post_type === $d['type'] && $p->post_name === $d['slug'] ) { return $p->ID; }
 		$found = get_posts( [ 'name' => $d['slug'], 'post_type' => $d['type'], 'post_status' => 'any', 'numberposts' => 1, 'fields' => 'ids' ] );
@@ -48,8 +53,9 @@ class BX_PUSH_CLASS {
 			$miss[] = $id; return $id;
 		};
 		if ( ( $v['main'] ?? '' ) === 'ids' && isset( $v['ids'] ) && is_array( $v['ids'] ) ) { $v['ids'] = array_map( $tr, $v['ids'] ); }
-		if ( ( $v['type'] ?? '' ) === 'internal' && isset( $v['postId'] ) && is_numeric( $v['postId'] ) ) { $v['postId'] = $tr( $v['postId'] ); }
+		if ( ( $v['type'] ?? '' ) === 'internal' && isset( $v['postId'] ) && is_numeric( $v['postId'] ) ) { $n = $tr( $v['postId'] ); $v['postId'] = is_string( $v['postId'] ) ? (string) $n : $n; }
 		if ( ( $v['name'] ?? '' ) === 'template' && isset( $v['settings']['template'] ) && is_numeric( $v['settings']['template'] ) ) { $v['settings']['template'] = $tr( $v['settings']['template'] ); }
+		if ( BX_Merge_v1::is_image( $v ) && isset( $this->payload()['posts'][ (string) $v['id'] ] ) ) { $n = $tr( $v['id'] ); $v['id'] = is_int( $v['id'] ) ? (int) $n : (string) $n; }   /* only media that came in the package; type kept */
 		foreach ( $v as $k => $x ) { if ( is_array( $x ) ) { $v[ $k ] = $this->remap( $x, $map, $miss ); } }
 		return $v;
 	}
@@ -58,7 +64,7 @@ class BX_PUSH_CLASS {
 	public function plan() {
 		$stop = $this->guard(); $w = []; $create = []; $lines = [];
 		$m = new BX_Merge_v1();
-		if ( $stop ) { return [ 'stop' => $stop, 'todo' => 0, 'done' => 0, 'w' => [], 'create' => [], 'lines' => [] ]; }
+		if ( $stop ) { return [ 'stop' => $stop, 'todo' => 0, 'done' => 0, 'w' => [], 'create' => [], 'lines' => [], 'jobs' => [] ]; }
 		$pl = $this->payload();
 		$map = [];
 		foreach ( $pl['posts'] ?? [] as $dev => $d ) {
@@ -67,6 +73,14 @@ class BX_PUSH_CLASS {
 			elseif ( ! empty( $d['new'] ) ) { $create[ (string) $dev ] = $d; }
 		}
 		$this->pending = $create;
+		foreach ( $create as $dev => $d ) {   /* media files: in the package, and nothing else already at their path */
+			if ( $d['type'] !== 'attachment' ) { continue; }
+			$src = __DIR__ . '/files/' . $d['file'];
+			$dest = trailingslashit( wp_upload_dir( null, false )['basedir'] ) . $d['file'];
+			if ( ! is_file( $src ) || sha1_file( $src ) !== $d['sha1'] ) { $stop[] = "Media {$d['file']}: the file is missing from the package or damaged. Upload the zip again."; continue; }
+			if ( file_exists( $dest ) ) { $stop[] = "Media {$d['file']}: a file already sits at that path but is not in the media library. Move it away first."; continue; }
+			$lines[ 'Media ' . $d['file'] ] = [ '+ new media file, ' . round( filesize( $src ) / 1024 ) . ' KB' . ( $d['alt'] !== '' ? ", alt text \"{$d['alt']}\"" : '' ) ];
+		}
 		foreach ( $pl['items'] as $it ) {
 			$miss = [];
 			$base = $this->remap( $it['base'], $map, $miss ); $new = $this->remap( $it['new'], $map, $miss );
@@ -90,13 +104,41 @@ class BX_PUSH_CLASS {
 			if ( BX_Merge_v1::is_list( $merged ) && isset( $merged[0]['children'] ) ) { foreach ( BX_Merge_v1::new_tree_problems( $cur, $merged ) as $p ) { $stop[] = "{$it['label']}: $p"; } }
 			$lines[ $it['label'] ] = BX_Merge_v1::diff( $cur, $merged );
 			/* signed code from the dev site validates here only if both sites share WordPress salts */
-			$bad = array_filter( BX_Merge_v1::signed( $new ), fn( $c ) => $c['signature'] === '' || ! hash_equals( wp_hash( $c['code'] ), $c['signature'] ) );
+			$have = array_map( fn( $c ) => $c['code'] . "\0" . $c['signature'], BX_Merge_v1::signed( $cur ) );   /* blocks this site already has, unchanged */
+			$bad = array_filter( BX_Merge_v1::signed( $merged ), fn( $c ) => ! in_array( $c['code'] . "\0" . $c['signature'], $have, true ) && ( $c['signature'] === '' || ! hash_equals( wp_hash( $c['code'] ), $c['signature'] ) ) );
 			if ( $bad ) { array_unshift( $lines[ $it['label'] ], 'NOTE: ' . count( $bad ) . ' signed code block(s) (' . implode( ', ', array_unique( array_column( $bad, 'what' ) ) ) . ') will not run on this site until an admin reviews and signs them (Bricks > Settings > Custom code: Code review, then sign). The update itself is safe to apply.' ); }
 			$w[] = $w0 + [ 'old' => $raw, 'new' => maybe_serialize( $merged ), 'label' => $it['label'] ];
 		}
-		return [ 'stop' => array_merge( $stop, $m->stop ), 'todo' => $m->todo + count( $create ), 'done' => $m->done, 'w' => $w, 'create' => $create, 'lines' => $lines ];
+		$jobs = $this->stale_cleanups();
+		foreach ( $jobs as $j ) { $lines['Scheduled jobs'][] = "- remove the leftover upload clean-up that would delete media {$j['id']} \"{$j['title']}\" (queued for " . gmdate( 'Y-m-d H:i', $j['ts'] ) . ' UTC)'; }
+		return [ 'stop' => array_merge( $stop, $m->stop ), 'todo' => $m->todo + count( $create ) + count( $jobs ), 'done' => $m->done, 'w' => $w, 'create' => $create, 'lines' => $lines, 'jobs' => $jobs ];
 	}
 
+	/* WordPress deletes an uploaded plugin zip (a temporary media item) 2 hours after upload, by id. If that job is still
+	   queued and the id now belongs to real media (posts created with explicit ids can take it), the job would delete that
+	   media. These are listed in the plan and removed on Apply; genuine temporary uploads (context "upgrader") are left alone. */
+	private function stale_cleanups() {
+		$o = [];
+		foreach ( (array) _get_cron_array() as $ts => $hooks ) {
+			foreach ( $hooks['upgrader_scheduled_cleanup'] ?? [] as $ev ) {
+				$id = (int) ( $ev['args'][0] ?? 0 ); $p = $id ? get_post( $id ) : null;
+				if ( $p && $p->post_type === 'attachment' && get_post_meta( $id, '_wp_attachment_context', true ) !== 'upgrader' ) { $o[] = [ 'ts' => (int) $ts, 'id' => $id, 'title' => $p->post_title, 'args' => $ev['args'] ]; }
+			}
+		}
+		return $o;
+	}
+	/* copies a packaged media file to its uploads path and registers it (thumbnails included); Undo deletes both */
+	private function create_media( $d ) {
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		$dest = trailingslashit( wp_upload_dir( null, false )['basedir'] ) . $d['file'];
+		if ( ! wp_mkdir_p( dirname( $dest ) ) ) { return new WP_Error( 'bx_dir', 'cannot create ' . dirname( $dest ) ); }
+		if ( ! copy( __DIR__ . '/files/' . $d['file'], $dest ) ) { return new WP_Error( 'bx_copy', "cannot write $dest" ); }
+		$id = wp_insert_attachment( [ 'post_mime_type' => $d['mime'], 'post_title' => $d['title'], 'post_name' => $d['slug'], 'post_status' => 'inherit' ], $dest, 0, true );
+		if ( is_wp_error( $id ) ) { @unlink( $dest ); return $id; }
+		wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $dest ) );
+		if ( ( $d['alt'] ?? '' ) !== '' ) { update_post_meta( $id, '_wp_attachment_image_alt', $d['alt'] ); }
+		return $id;
+	}
 	private function read( $x ) { return $x['kind'] === 'meta' ? ( $x['id'] ? ( $this->meta( $x['id'], $x['key'] )[0] ?? null ) : null ) : $this->opt( $x['key'] ); }
 	private function write_rows( $w ) {
 		global $wpdb;
@@ -134,7 +176,7 @@ class BX_PUSH_CLASS {
 		/* 1. create the posts that exist only on the dev copy, then plan again with their new ids */
 		$created = [];
 		foreach ( $pl['create'] as $dev => $d ) {
-			$id = wp_insert_post( [ 'post_type' => $d['type'], 'post_name' => $d['slug'], 'post_title' => $d['title'], 'post_status' => $d['status'], 'menu_order' => (int) ( $d['menu_order'] ?? 0 ) ], true );
+			$id = $d['type'] === 'attachment' ? $this->create_media( $d ) : wp_insert_post( [ 'post_type' => $d['type'], 'post_name' => $d['slug'], 'post_title' => $d['title'], 'post_status' => $d['status'], 'menu_order' => (int) ( $d['menu_order'] ?? 0 ) ], true );
 			if ( is_wp_error( $id ) ) { foreach ( $created as $c ) { wp_delete_post( $c, true ); } return [ "Could not create \"{$d['title']}\": " . $id->get_error_message() ]; }
 			$created[ $dev ] = $id;
 		}
@@ -149,6 +191,7 @@ class BX_PUSH_CLASS {
 		$ok = $this->write_rows( $pl['w'] );
 		$wpdb->query( $ok ? 'COMMIT' : 'ROLLBACK' );
 		if ( ! $ok ) { $wpdb->delete( $wpdb->options, [ 'option_name' => self::BACKUP ] ); foreach ( $created as $c ) { wp_delete_post( $c, true ); } return [ 'Stopped and put back. ' . $wpdb->last_error ]; }
+		foreach ( $this->stale_cleanups() as $j ) { wp_unschedule_event( $j['ts'], 'upgrader_scheduled_cleanup', $j['args'] ); }   /* not restored by Undo: the job would only delete media */
 		$this->after_write();
 		return [];
 	}
@@ -182,7 +225,7 @@ class BX_PUSH_CLASS {
 		}
 		$c = $this->plan(); $b = $this->backup();
 		echo '<p>' . esc_html( $this->payload()['summary'] ?? '' ) . '</p>';
-		echo '<p>Changes still to make: <strong>' . (int) $c['todo'] . '</strong>. Already in place: <strong>' . (int) $c['done'] . '</strong>. Conflicts: <strong>' . count( $c['stop'] ) . '</strong>.' . ( $c['create'] ? ' New pages or templates: <strong>' . esc_html( implode( ', ', array_column( $c['create'], 'title' ) ) ) . '</strong>.' : '' ) . '</p>';
+		echo '<p>Changes still to make: <strong>' . (int) $c['todo'] . '</strong>. Already in place: <strong>' . (int) $c['done'] . '</strong>. Conflicts: <strong>' . count( $c['stop'] ) . '</strong>.' . ( $c['create'] ? ' New pages, templates or media: <strong>' . esc_html( implode( ', ', array_column( $c['create'], 'title' ) ) ) . '</strong>.' : '' ) . '</p>';
 		if ( $c['stop'] ) { echo '<div class="notice notice-warning inline"><p>The update will not run until these are sorted out. Nothing has been changed.</p><ul style="list-style:disc;padding-left:2em"><li>' . implode( '</li><li>', array_map( 'esc_html', $c['stop'] ) ) . '</li></ul></div>'; }
 		foreach ( $c['lines'] as $label => $lines ) {
 			if ( ! $lines ) { continue; }
@@ -203,7 +246,7 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 		$do = $args[0] ?? 'plan';
 		if ( $do === 'plan' ) {
 			$pl = $t->plan();
-			WP_CLI::log( wp_json_encode( [ 'todo' => $pl['todo'], 'done' => $pl['done'], 'create' => array_column( $pl['create'], 'title' ), 'stop' => $pl['stop'], 'changes' => $pl['lines'] ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
+			WP_CLI::log( wp_json_encode( [ 'todo' => $pl['todo'], 'done' => $pl['done'], 'create' => array_column( $pl['create'], 'title' ), 'jobs' => array_column( $pl['jobs'], 'id' ), 'stop' => $pl['stop'], 'changes' => $pl['lines'] ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
 			return;
 		}
 		if ( ! in_array( $do, [ 'apply', 'undo' ], true ) ) { WP_CLI::error( 'Use plan, apply or undo.' ); }

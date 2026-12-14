@@ -87,6 +87,16 @@ $m = new BX_Merge_v1(); $m->items( $base, $new, $cur2, 'page' );
 ok( count( $m->stop ) === 1 && strpos( $m->stop[0], 'text' ) !== false, 'items: conflicting text is reported' );
 $m = new BX_Merge_v1(); $m->items( $base, [ el( 's', 'section', 0, [] ) ], [ el( 's', 'section', 0, [ 'h' ] ), el( 'h', 'heading', 's', [], [ 'text' => 'edited' ] ) ], 'page' );
 ok( (bool) preg_grep( '/being removed but was edited/', $m->stop ), 'items: removing what the target edited is a conflict' );
+/* items: top-level order. A section the target added keeps its place; ours lands after its preceding sibling */
+$base = [ el( 'A', 'section', 0, [] ), el( 'B', 'section', 0, [] ) ];
+$new = [ el( 'A', 'section', 0, [] ), el( 'N', 'section', 0, [] ), el( 'B', 'section', 0, [] ) ];
+$cur = [ el( 'T', 'section', 0, [ 'tc' ] ), el( 'tc', 'heading', 'T' ), el( 'A', 'section', 0, [] ), el( 'B', 'section', 0, [] ) ];
+$m = new BX_Merge_v1(); $r = $m->items( $base, $new, $cur, 'page' );
+$top = array_values( array_map( fn( $e ) => $e['id'], array_filter( $r, fn( $e ) => empty( $e['parent'] ) ) ) );
+ok( ! $m->stop && $top === [ 'T', 'A', 'N', 'B' ], 'items: top-level order merges (theirs stays first, ours after A), got ' . implode( ',', $top ) );
+ok( BX_Merge_v1::new_tree_problems( $cur, $r ) === [] && array_search( 'tc', array_column( $r, 'id' ) ) > array_search( 'T', array_column( $r, 'id' ) ), 'items: a moved top-level element keeps its subtree after it' );
+$m = new BX_Merge_v1(); $m->items( $base, [ el( 'B', 'section', 0, [] ), el( 'A', 'section', 0, [] ) ], [ el( 'B', 'section', 0, [] ), el( 'A', 'section', 0, [] ) ], 'page' );
+ok( ! $m->stop, 'items: the same top-level reorder on both sides is not a conflict' );
 $m = new BX_Merge_v1(); $r = $m->value( null, [ el( 'n', 'section' ) ], null, 'new page' );
 ok( count( $r ) === 1 && $m->todo === 1, 'value: a brand-new tree is written' );
 $m = new BX_Merge_v1(); ok( $m->value( 'a', 'b', 'a', 's' ) === 'b' && $m->value( 'a', 'b', 'c', 's' ) === 'c' && count( $m->stop ) === 1, 'value: scalars' );

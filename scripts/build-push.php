@@ -10,10 +10,12 @@
  *   target-url      home URL of the target; the plugin refuses to run anywhere else
  *   dev/target host replaced in every string of base and new, e.g. acme.local acme.com
  *   only=           limit to some backup keys, e.g. post:120:_bricks_page_content_2,option:bricks_global_classes
- *   add=            ids of pages or templates created on the dev copy (not in the backup); the plugin creates them
+ *   add=            ids of pages, templates or media (attachments) created on the dev copy (not in the backup); the plugin
+ *                   creates them. Media files travel in the zip and land at the same uploads path on the target.
  *
  * Posts are matched on the target by id, then by post type + slug, so differing ids are fine. Post ids inside
- * template conditions, internal links and Template elements are translated on the target.
+ * template conditions, internal links and Template elements are translated on the target, and so are the ids of
+ * added media inside image settings ({ id, url, … }).
  */
 require_once __DIR__ . '/bx.php';
 require_once __DIR__ . '/merge.php';   /* BX_Merge_v1::signed() */
@@ -32,33 +34,45 @@ $swap = function ( $v ) use ( &$swap, $from, $to ) {
 	if ( is_array( $v ) ) { $o = []; foreach ( $v as $k => $x ) { $o[ is_string( $k ) ? str_replace( $from, $to, $k ) : $k ] = $swap( $x ); } return $o; }
 	return $v;
 };
-/* post ids a value refers to: template conditions, internal links, Template elements */
-$refs = function ( $v ) use ( &$refs ) {
+/* post ids a value refers to: template conditions, internal links, Template elements, and added media in image settings */
+$refs = function ( $v ) use ( &$refs, $add ) {
 	$o = [];
 	if ( ! is_array( $v ) ) { return $o; }
 	if ( ( $v['main'] ?? '' ) === 'ids' && isset( $v['ids'] ) && is_array( $v['ids'] ) ) { $o = array_merge( $o, $v['ids'] ); }
 	if ( ( $v['type'] ?? '' ) === 'internal' && isset( $v['postId'] ) && is_numeric( $v['postId'] ) ) { $o[] = $v['postId']; }
 	if ( ( $v['name'] ?? '' ) === 'template' && isset( $v['settings']['template'] ) && is_numeric( $v['settings']['template'] ) ) { $o[] = $v['settings']['template']; }
+	if ( BX_Merge_v1::is_image( $v ) && in_array( (int) $v['id'], $add, true ) ) { $o[] = $v['id']; }
 	foreach ( $v as $x ) { if ( is_array( $x ) ) { $o = array_merge( $o, $refs( $x ) ); } }
 	return $o;
 };
-$describe = function ( $id, $new = false ) {
+$files = [];   /* media to pack: relative uploads path => absolute path here */
+$describe = function ( $id, $new = false ) use ( &$files ) {
 	$p = get_post( (int) $id );
 	if ( ! $p ) { return null; }
-	return [ 'type' => $p->post_type, 'slug' => $p->post_name, 'title' => $p->post_title, 'status' => $p->post_status, 'menu_order' => $p->menu_order, 'new' => $new ];
+	$d = [ 'type' => $p->post_type, 'slug' => $p->post_name, 'title' => $p->post_title, 'status' => $p->post_status, 'menu_order' => $p->menu_order, 'new' => $new ];
+	if ( $p->post_type === 'attachment' ) {
+		$rel = get_post_meta( $p->ID, '_wp_attached_file', true ); $abs = get_attached_file( $p->ID );
+		if ( ! $rel || ! is_file( $abs ) ) { bx_die( "media $id: its file is missing here ($abs)" ); }
+		$d += [ 'file' => $rel, 'mime' => $p->post_mime_type, 'alt' => (string) get_post_meta( $p->ID, '_wp_attachment_image_alt', true ), 'sha1' => sha1_file( $abs ) ];
+		if ( $new ) { $files[ $rel ] = $abs; }
+	}
+	return $d;
 };
 
 $base_all = bx_backup_read( $bk );
+$items = []; $lines = []; $posts = []; $mentioned = [];
 foreach ( $add as $id ) {
 	if ( ! get_post( $id ) ) { bx_die( "add: no post $id here" ); }
+	if ( get_post_type( $id ) === 'attachment' ) { $posts[ (string) $id ] = $describe( $id, true ); continue; }
 	foreach ( [ '_bricks_page_content_2', '_bricks_page_header_2', '_bricks_page_footer_2', '_bricks_page_settings', '_bricks_template_type', '_bricks_template_settings', '_bricks_editor_mode' ] as $k ) {
 		if ( metadata_exists( 'post', $id, $k ) && ! array_key_exists( "post:$id:$k", $base_all ) ) { $base_all[ "post:$id:$k" ] = null; }
 	}
 }
 
-$items = []; $lines = []; $posts = []; $mentioned = [];
 foreach ( $base_all as $key => $base ) {
-	if ( $only && ! in_array( $key, $only, true ) ) { continue; }
+	/* only= narrows the backup keys; the posts named in add= always travel whole (without them the target gets no page) */
+	$added_key = preg_match( '/^post:(\d+):/', $key, $am ) && in_array( (int) $am[1], $add, true );
+	if ( $only && ! $added_key && ! in_array( $key, $only, true ) ) { continue; }
 	if ( preg_match( '/^post:(\d+):(.+)$/', $key, $m ) ) {
 		$rows = get_post_meta( (int) $m[1], $m[2] ); $new = $rows ? $rows[0] : null;
 		$label = get_the_title( (int) $m[1] ) . ' (' . $m[1] . ', ' . bx_area( $m[2] ) . ')';
@@ -66,6 +80,7 @@ foreach ( $base_all as $key => $base ) {
 	} else {
 		$new = get_option( substr( $key, 7 ), null ); $label = substr( $key, 7 );
 	}
+	if ( $new !== null ) { $new = json_decode( bx_json( $new ), true ); }   /* the base is JSON too: compare like with like (0.0 vs 0) */
 	if ( serialize( $base ) === serialize( $new ) ) { $lines[] = "$label: no change, left out"; continue; }
 	if ( is_array( $new ) && isset( $new[0]['id'] ) ) {
 		$bi = array_column( (array) $base, null, 'id' ); $ni = array_column( $new, null, 'id' );
@@ -88,6 +103,13 @@ global $wpdb;
 $recent = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT p.ID FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} m ON m.post_id = p.ID WHERE m.meta_key IN ('_bricks_page_content_2','_bricks_page_header_2','_bricks_page_footer_2') AND p.post_type NOT IN ('revision') AND p.post_status <> 'trash' AND p.post_date_gmt > %s", $since ) );
 $forgotten = array_diff( array_map( 'intval', $recent ), $add, array_map( 'intval', array_keys( $posts ) ) );
 foreach ( $forgotten as $id ) { bx_warn( "post $id (\"" . get_the_title( $id ) . "\") was created after the backup and is not in the package. Add it with add=$id if it belongs to this change." ); }
+
+/* images in the package that point at media created after the backup but not added: they would break on the target */
+$imgs = function ( $v ) use ( &$imgs ) { $o = []; if ( ! is_array( $v ) ) { return $o; } if ( BX_Merge_v1::is_image( $v ) ) { $o[] = (int) $v['id']; } foreach ( $v as $x ) { if ( is_array( $x ) ) { $o = array_merge( $o, $imgs( $x ) ); } } return $o; };
+foreach ( array_unique( $imgs( array_column( $items, 'new' ) ) ) as $mid ) {
+	$mp = get_post( $mid );
+	if ( $mp && $mp->post_type === 'attachment' && $mp->post_date_gmt > $since && ! in_array( $mid, $add, true ) ) { bx_warn( "media $mid (" . basename( (string) get_attached_file( $mid ) ) . ") was uploaded after the backup and is used here, but is not in the package. Add it with add=$mid." ); }
+}
 
 /* signed code travels with its signature, which Bricks made with THIS site's salts (wp_hash) */
 $signed = BX_Merge_v1::signed( array_column( $items, 'new' ) );
@@ -112,9 +134,15 @@ $zip = new ZipArchive();
 $zf = rtrim( $out, '/' ) . "/$slug.zip";
 if ( $zip->open( $zf, ZipArchive::CREATE | ZipArchive::OVERWRITE ) !== true ) { bx_die( "cannot write $zf" ); }
 foreach ( [ "$slug.php", 'merge.php', 'payload.json.gz' ] as $f ) { $zip->addFile( "$dir/$f", "$slug/$f" ); }
+foreach ( $files as $rel => $abs ) {   /* media created on the dev copy, at their uploads path */
+	if ( ! is_dir( dirname( "$dir/files/$rel" ) ) ) { mkdir( dirname( "$dir/files/$rel" ), 0755, true ); }
+	copy( $abs, "$dir/files/$rel" );
+	$zip->addFile( "$dir/files/$rel", "$slug/files/$rel" );
+}
 $zip->close();
 
 foreach ( $lines as $l ) { bx_log( $l ); }
 $new_posts = array_filter( $posts, fn( $p ) => $p['new'] );
 if ( $new_posts ) { bx_log( 'new on the target: ' . implode( ', ', array_map( fn( $p ) => "{$p['type']} \"{$p['title']}\"", $new_posts ) ) ); }
+if ( $files ) { bx_log( 'media files packed: ' . implode( ', ', array_keys( $files ) ) ); }
 bx_log( "package: $zf (" . round( filesize( $zf ) / 1024 ) . ' KB). Upload it on ' . untrailingslashit( $target ) . " under Plugins > Add New > Upload, activate, then Tools > $title." );

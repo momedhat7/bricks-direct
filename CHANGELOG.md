@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.2.0 (2026-12)
+
+Native controls first, with the tools to get there and to prove nothing changed, plus media in push packages.
+
+- **`bricks native`** (`scripts/native.php`): moves custom CSS into native Bricks controls with Bricks' own CSS-to-controls mapper (`includes/html-to-bricks`), so settings have the shape Bricks writes. Sources: page CSS, a CSS-only Code element (`from=<id>`), or a global class's own custom CSS incl. per-breakpoint custom CSS (`class:<name>`). Reports first; writes only with `apply`.
+  - A selector belongs to the element its root is on; a class on several elements becomes a native global class; `#section .item` lands on the elements inside; a page rule on a global class becomes settings on this page's elements, minus what the class sets natively; a leading Bricks wrapper (`#brx-content`, `main`, `body`) is looked past; spans inside text and markup a script creates (`host=`) are styled from their element.
+  - Fixes on top of Bricks' mapper: rules in a media query that matches no breakpoint are kept out of it (it merged them into the base values); font stacks become `font-family` + `fallback`; `margin: 0`, `text-wrap`, `object-fit`, whole-degree `rotate()` and media-library background images are mapped; keys are checked against the element's controls.
+  - What Bricks cannot express stays as element or class custom CSS, written with real selectors (a direct write never stores `%root%`), raised with `body` inside media queries where it must beat Bricks' breakpoint blocks.
+- **`scripts/parity.js`**: records boxes and about 90 computed styles (incl. `::before`/`::after`) of every element on several pages at widths on both sides of every breakpoint, and compares two recordings. The proof that a refactor left the design unchanged.
+- **Lint:** warns when page CSS, or a Code element holding only CSS, styles the page's elements by class or id (incl. global classes and rules scoped by `#brx-content`), and points to `bricks native`.
+- **Push packages:**
+  - media created on the dev copy travel in the package: `add=` takes attachment ids, the file is copied to the same uploads path, the image ids inside image settings are translated, and Undo removes them;
+  - the merge keeps the order of top-level elements: a section added on the target stays where it was instead of moving to the end of the page;
+  - fix: `only=` also dropped the posts named in `add=`, silently, so the package created no page on the target; added posts now always travel whole;
+  - values are compared as JSON (`0.0` and `0` are the same), internal-link post ids keep their type, and the signed-code note checks the merged result;
+  - Apply removes WordPress's queued deletion of an upload's temporary attachment when that id now belongs to real media (uploading any plugin zip queues one).
+- **Docs** (`references/css.md`, `references/data-model.md`): native global-class CSS is printed as `.class.brxe-<type>`; element custom CSS comes before the element's breakpoint blocks; the transform control keeps whole degrees only; grid placement controls exist on layout elements only; custom breakpoints need `customBreakpoints` plus the `bricks_breakpoints` option; date conditions use the site's timezone; typography has `fallback` and `text-wrap`; Bricks strips backslashes from page and global custom scripts.
+- **Tests:** unit 47 (top-level merge order, mutation-checked), integration 112 on Bricks 2.4.6 (native controls, lint, `only=` + `add=`, mutation-checked); the ability live-site check skips itself when the site has abilities off.
+
 ## 1.1.1 (2026-12)
 
 The 12 section patterns brought in line with how Bricks builds its own templates (`references/structure.md`).

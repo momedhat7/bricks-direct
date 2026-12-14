@@ -31,13 +31,29 @@ If a site already keeps CSS in a Code element, don't move it without being asked
 5. **Turning a wrapper also moves its contents.** When a button wraps an SVG that is wider than the button, rotating the button swings the icon off-centre. Rotate the SVG itself, and leave `transform: none` on the wrapper.
 6. **Slides are centred by default.** Nestable slider slides get `justify-content/align-items: center` from Bricks. Set explicit alignment on slide elements.
 7. **Unbalanced CSS kills everything after it.** One unclosed `(` or `{` in custom CSS makes the browser drop every following rule in that `<style>`. Most of the page then looks unstyled. `bx_save` runs `bx_verify`, which flags unbalanced blocks and `%root%` in the rendered page.
-8. **Font stacks:** native typography stores a single family (`"font-family": "Inter"`). A whole stack in that field becomes one quoted family that matches nothing. Put fallbacks in a theme style, or in custom CSS.
+8. **Font stacks:** native typography stores a single family (`"font-family": "Inter"`) and the rest in its own field (`"fallback": "sans-serif"`, Bricks 1.5.1+). A whole stack in `font-family` becomes one quoted family that matches nothing.
 9. **Palette colours with a legacy `hex`** can win over the `light` value you updated. Check the rendered `--bricks-color-<id>`.
-10. **The external-files CSS mode caches.** After a direct change to classes, variables, palettes or theme styles, run `wp bricks regenerate_assets` (the bx option writers already do). A page cache can still serve the old CSS file, so flush it.
+10. **Native global-class CSS is printed as `.class.brxe-<type>`** (two classes, e.g. `.card.brxe-div`). A rule in the class's custom CSS with one class in its subject (`.card`, `.text + .card`) loses to it on any property the class also sets natively. Set the value natively, or make the custom rule heavier.
+11. **Element custom CSS is printed before the element's breakpoint blocks.** A custom `@media` rule on the element's own selector (`#brxe-abc`) loses to a native value of that property at a breakpoint. Prefix it (`body #brxe-abc`), or use a breakpoint value.
+12. **The transform control rounds rotation to whole degrees** (`intval`): `rotateZ: "1.5deg"` prints `1deg`. Keep fractional rotation in custom CSS.
+13. **Grid placement controls exist on layout elements only.** `_gridItemColumnSpan` / `_gridItemRowSpan` are on section, container, block and div; an image, heading or text has none (images do have `_gridItemJustifySelf`), and Bricks has no `grid-template-areas` control. Place a wrapper div, or let auto-placement do it.
+14. **Custom breakpoints** need both `customBreakpoints` on in `bricks_global_settings` and the full list in the `bricks_breakpoints` option (the defaults plus yours, widest first, the new one marked `custom`). Bricks' CSS import only maps a media query whose max-width equals a breakpoint width exactly.
+15. **The external-files CSS mode caches.** After a direct change to classes, variables, palettes or theme styles, run `wp bricks regenerate_assets` (the bx option writers already do). A page cache can still serve the old CSS file, so flush it.
 
 - **Global class CSS is output only for classes used on the page.** Same-specificity class rules follow the order elements meet them, unless "Output global class CSS in Class Manager order" (2.4) is on.
 - **Renaming a variable or a class:** Bricks rewrites references in builder-managed settings. It does **not** rewrite handwritten Custom CSS, theme-style stylesheets or code outside Bricks. `bricks find css:--old-name` lists them first.
 - **Visual Grid Builder output:** it writes placement CSS into the grid's Custom CSS between marker comments. Edit through the grid tool, not by hand inside the markers.
+
+## Custom CSS to native controls (`bricks native`)
+
+Native controls are the default (`best-practices.md` §1). When a page already carries CSS (old custom CSS, a design handed over as HTML/CSS, a Code element full of CSS), move it instead of keeping it:
+
+1. Record the look: `node scripts/parity.js record before.json <url> [more urls]` (pass `--widths=` with the site's breakpoints on both sides).
+2. `bricks native <post>` (or `from=<code element id>`, or `class:<name>` for a global class's own custom CSS) prints what moves where. Nothing is written.
+3. `bricks native <post> apply`, then `bricks lint <post>` (it warns about page CSS that still styles the page).
+4. Record again and `node scripts/parity.js compare before.json after.json`. Every difference is a regression to fix (usually one of the traps above), or a value that renders the same (note it in the report).
+
+It uses Bricks' own CSS-to-controls mapper (`includes/html-to-bricks`, the code behind Bricks' import), so settings have the shape Bricks writes, and corrects what that mapper gets wrong: rules in a media query that matches no breakpoint are kept out of it (it would merge them into the base values), font stacks are split into font + fallback, and `margin: 0`, `text-wrap`, `object-fit`, whole-degree `rotate()` and media-library background images are mapped. A class used by several elements becomes a global class; a page rule on a global class becomes settings on this page's elements (the class's own native values won before and are kept). What stays custom CSS, written with real selectors: pseudo-elements and counters, sibling and state selectors, markup a script creates, spans inside text, `list-style`, `overflow-wrap`, fractional rotation, gradients with `calc()` stops, media queries that match no breakpoint.
 
 ## How to win on purpose
 

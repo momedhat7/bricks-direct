@@ -22,8 +22,9 @@ Bricks 2.4 added *abilities*, the operations behind its official MCP server and 
 - **A guarded direct route** for sites where abilities are off or can't express a change. Its guards (compare-and-swap, open-builder lock, live-site guard) also cover ability writes.
 - **A readable diff and dry run** for every direct write, a revision before it, and a check of the rendered page after it.
 - **A linter** that reads the installed Bricks version's controls, plus sitewide search across pages, templates, classes, components and settings.
+- **Native controls instead of custom CSS:** `bricks native` moves page CSS, a CSS-only Code element or a global class's custom CSS into native Bricks controls and global classes, using Bricks' own CSS-to-controls mapper and fixing what it gets wrong; only what Bricks cannot express stays custom. `parity.js` proves the design did not change: boxes and computed styles of every element, before and after, at every breakpoint.
 - **Shipping from dev to staging or live:**
-  - a three-way merge that keeps the target's own edits;
+  - a three-way merge that keeps the target's own edits (incl. sections added there, which keep their place);
   - pages and templates created on dev are created on the target, with post ids translated;
   - Undo.
 - **12 section patterns, each verified** for lint, render, axe accessibility and overflow at three widths.
@@ -66,7 +67,8 @@ scripts/academy.php       search and read the Bricks Academy (and its JSON schem
 scripts/library.php       Bricks' own Wireframes (180) and Design sets (67): list, show, insert (official ability or guarded direct)
 scripts/{dump,find,lint,schema,capture,diff,verify,restore}.php
 scripts/build-push.php    + assets/push-plugin.php + scripts/merge.php: three-way-merge shipping
-scripts/{a11y,boxes,css-rules}.js   axe and overflow, layout regression, winning CSS rule
+scripts/native.php        custom CSS -> native controls (page CSS, CSS-only Code element, a class's custom CSS)
+scripts/{a11y,boxes,css-rules,parity}.js   axe and overflow, layout regression, winning CSS rule, same-design proof
 patterns/                 12 verified sections and templates
 recipes/                  replace, copy-section, extract-class, unused-classes, clone-template
 references/               best practice (from the Bricks Academy), data model, CSS traps, shipping, 11 area playbooks,
@@ -96,12 +98,13 @@ Abilities run through the same live-site guard and editor lock. `SECURITY.md` ex
 
 | Bricks | Unit (no WP) | Integration | Patterns |
 |---|---|---|---|
-| 2.5-rc (WordPress 7.0.1, PHP 8.4) | 44 / 44 | 102 / 102 | 45 / 45 |
-| 2.4.6 (WordPress 7.1, PHP 8.4) | 44 / 44 | 95 / 95 | 46 / 46 |
+| 2.4.6 (WordPress 7.1, PHP 8.4), 1.2.0 | 47 / 47 | 112 / 112 | 46 / 46 (1.1.1; patterns unchanged) |
+| 2.5-rc (WordPress 7.0.1, PHP 8.4), 1.1.1 | 44 / 44 | 102 / 102 | 45 / 45 |
 
-- The 2.5-only checks (draft warning, global data revisions) skip themselves on 2.4.
+- 1.2.0 was run on 2.4.6 only; the 2.5-rc numbers are from 1.1.1.
+- The 2.5-only checks (draft warning, global data revisions) skip themselves on 2.4. The ability live-site check skips itself when abilities are off on the site.
 - The template-library checks run when the site can load Bricks' library, which needs a license. They put the site's design data back exactly.
-- The pattern suite's figure check runs when a post has a featured image, which Beautify's 2.4.6 copy has.
+- The pattern suite's figure check runs when a post has a featured image.
 
 - **Run them yourself:** `php tests/unit/run.php`, `scripts/bricks -t local:<site> test`, `tests/patterns/run.sh local:<site>`. They create throwaway drafts and clean up after themselves, but use a copy, never a live site.
 - **Safety tests:** each one is mutation-checked. Switching the guard off makes its test fail.

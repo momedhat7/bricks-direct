@@ -16,6 +16,7 @@ All paths below are relative to this skill's folder. `scripts/bricks` is the sin
 | Change it without abilities, or in bulk | **Route B:** a task script using `scripts/bx.php`, run with `bricks run task.php` |
 | Find anything anywhere | `bricks find "<text> | #id | .class | type:x | url:x | css:x | {tag"` |
 | Check quality | `bricks lint <post> / all` · `bricks verify <post>` · `node scripts/a11y.js` · `node scripts/boxes.js` · `node scripts/css-rules.js` |
+| Move custom CSS into native controls | `bricks native <post>` (report) → `… apply` · `from=<code element>` · `class:<name>`; prove nothing changed with `node scripts/parity.js record` / `compare` |
 | Add a well-built section | `bricks library list <words>` · `bricks library insert <name> <post>` (Bricks' 180 wireframes + 67 design-set pages) · `bricks pattern <name> <post>` (12 verified patterns) |
 | Do a common job | `recipes/`: sitewide replace, copy section, extract class, unused classes, clone template |
 | Ship to staging or live | `bricks push-build …` → one-time plugin with a three-way merge and Undo |
@@ -42,6 +43,7 @@ Start every task with `bricks status`. It reports versions, whether abilities ar
 
 Read `references/best-practices.md` before changing styles or structure. It is drawn from the Bricks Academy and checked against the source. In short:
 - **Use the smallest location that fits.** Native controls first. Global classes for anything shared, and element IDs only for exceptions. Variables and palette for repeated values. Theme styles (with conditions) for sitewide defaults. **Page Settings › Custom Code** for page or template CSS and JS. A Code element only when PHP is needed.
+- **Style with native settings, not CSS.** Put spacing, type, colour, borders and layout in element settings (`_padding`, `_typography`, `_display`, … with `:<breakpoint>` suffixes) or in global classes, so the owner can edit them in the builder. If you start from CSS (a design, an import, old page CSS), run `bricks native` on it before showing the result: it moves every rule Bricks can express into native controls with Bricks' own mapper and keeps the rest as element custom CSS (`references/css.md`, "Custom CSS to native controls"). `bricks lint` warns when page CSS or a CSS-only Code element still styles the page.
 - **Keep it editable.** Elements stay editable in the builder, and WordPress menus stay editable in Appearance › Menus.
 - **Make it accessible.** One h1, headings in order, alt text, native links and real labels.
 - **When unsure, look it up:** `bricks academy search <words>`, then `bricks academy read <path> "<heading>"`. The page map is in `references/academy.md`, frontend JS events and asset handles in `references/frontend-js.md`, and the 290+ PHP hooks in `references/hooks.md`.
@@ -115,7 +117,7 @@ Run `node scripts/css-rules.js <url> <selector> [width] [property]` before any o
 
 - `bricks lint <post>` (or `all`) checks against the installed version's controls. It reports:
   - structure: broken trees, unknown element types, missing classes and components, malformed custom selectors;
-  - CSS: `%root%`, unbalanced CSS, CSS kept in Code elements;
+  - CSS: `%root%`, unbalanced CSS, CSS kept in Code elements, page CSS that styles the page's elements (native controls first);
   - **signed code** (Code, SVG code, query editor) with a missing or **invalid** signature on this site;
   - settings: misspelt keys, wrong value shapes, custom tags Bricks will not render, `{echo:}` functions not on the allow-list, deprecated elements;
   - accessibility: fake links, h1 count, heading jumps, images without alt;
@@ -123,6 +125,7 @@ Run `node scripts/css-rules.js <url> <selector> [width] [property]` before any o
 - `bricks verify <post>` is the render check; `bx_save` runs it automatically.
 - `node scripts/a11y.js <url> 375,768,1280 [selector]` runs axe-core plus an overflow check.
 - `node scripts/boxes.js record` before and after a change, then `compare`: every element that moved, per width.
+- `node scripts/parity.js record` before and after a refactor (CSS to native, class cleanup, a Bricks update), then `compare`: boxes **and** computed styles (incl. `::before`/`::after`) of every element, on several pages, at widths on both sides of every breakpoint. "Same design" means it reports nothing, or only values that render the same.
 - **Browsers:** the scripts use the installed Chrome (`CHROME=`). Block view-counting widgets with `BLOCK='regex'`.
 - **Hosts that block headless browsers:** check on the dev copy and say so in your report.
 

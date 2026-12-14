@@ -38,7 +38,8 @@ The plugin also registers `wp <slug> plan|apply|undo` for targets with WP-CLI.
 | changed | differs from both | **conflict**, nothing written |
 
 - Scalars compare as text (`"0"` equals `0`), because the builder stores some values both ways.
-- `children` lists merge as ordered sets. Insertions and removals from both sides combine, and your insertions go after their nearest sibling. Only competing reorders of the same parent conflict.
+- `children` lists merge as ordered sets. Insertions and removals from both sides combine, and your insertions go after their nearest sibling. Only competing reorders of the same parent conflict. The top level of a page (sections, whose order is the order of the stored list) merges the same way, so a section added on the target keeps its place.
+- `add=` names posts created on the dev copy (pages, templates, media); they always travel whole, also when `only=` narrows the backup keys.
 - Items you added are inserted. Items only the target added are kept. Removing something the target edited is a conflict.
 - The merge engine is `scripts/merge.php`. The plugin ships it, and `tests/unit/run.php` covers its rules.
 
