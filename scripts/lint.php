@@ -192,6 +192,25 @@ if ( $a[0] === 'file' ) {
 	[ $E, $W ] = bx_lint( bx_get( $post, $area ), $area );
 	$ps = get_post_meta( $post, '_bricks_page_settings', true );
 	if ( is_array( $ps ) ) { foreach ( [ 'customCss' ] as $k ) { if ( ! empty( $ps[ $k ] ) ) { foreach ( bx_css_problems( $ps[ $k ] ) as $p ) { $E[] = "page settings $k: $p"; } } } }
+	/* native controls first: page CSS, or a CSS-only Code element, that styles this page's elements by class or id */
+	$els_l = bx_get( $post, $area ); $roots = [];
+	foreach ( (array) $els_l as $e ) {
+		foreach ( preg_split( '/\s+/', trim( (string) ( $e['settings']['_cssClasses'] ?? '' ) ) ) as $c ) { if ( $c !== '' ) { $roots[ ".$c" ] = true; } }
+		foreach ( (array) ( $e['settings']['_cssGlobalClasses'] ?? [] ) as $gid ) { if ( isset( bx_class_names()[ $gid ] ) ) { $roots[ '.' . bx_class_names()[ $gid ] ] = true; } }
+		if ( ! empty( $e['settings']['_cssId'] ) ) { $roots[ '#' . $e['settings']['_cssId'] ] = true; }
+		$roots[ '#brxe-' . $e['id'] ] = true;
+	}
+	$styled = function ( $css ) use ( $roots ) {
+		$hit = [];
+		preg_match_all( '/([^{}]+)\{/', preg_replace( '#/\*.*?\*/#s', '', (string) $css ), $m );
+		foreach ( $m[1] as $sel ) { if ( ltrim( $sel )[0] === '@' ) { continue; } foreach ( explode( ',', $sel ) as $one ) { if ( preg_match( '/^\s*(?:(?:#brx-(?:content|header|footer)|main|body|html)\s+)?([.#][A-Za-z0-9_-]+)/', $one, $r ) && isset( $roots[ $r[1] ] ) ) { $hit[ $r[1] ] = true; } } }
+		return count( $hit );
+	};
+	if ( is_array( $ps ) && ! empty( $ps['customCss'] ) && ( $n = $styled( $ps['customCss'] ) ) ) { $W[] = "page CSS styles $n classes/ids of this page's elements: native controls first (bricks native $post shows what moves; nothing is written without apply)"; }
+	foreach ( (array) $els_l as $e ) {
+		if ( ( $e['name'] ?? '' ) !== 'code' || trim( (string) ( $e['settings']['cssCode'] ?? '' ) ) === '' || trim( (string) ( $e['settings']['code'] ?? '' ) ) !== '' || trim( (string) ( $e['settings']['javascriptCode'] ?? '' ) ) !== '' ) { continue; }
+		$W[] = "code {$e['id']}: a Code element holding only CSS: " . ( $styled( $e['settings']['cssCode'] ) ? "native controls first (bricks native $post from={$e['id']})" : 'CSS for one page belongs in Settings > Page settings > Custom code' );
+	}
 	bx_lint_print( "post $post $area", $E, $W ); $errors = count( $E );
 }
 if ( $errors ) { if ( class_exists( 'WP_CLI' ) ) { WP_CLI::halt( 1 ); } exit( 1 ); }

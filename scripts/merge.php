@@ -59,6 +59,8 @@ if ( ! class_exists( 'BX_Merge_v1' ) ) {
 			return $out;
 		}
 		public static function is_list( $v ) { return is_array( $v ) && $v && array_values( $v ) === $v && is_array( $v[0] ) && isset( $v[0]['id'] ); }
+		/* a Bricks image value (image control, gallery item, background image): { id, url|full, filename, size } */
+		public static function is_image( $v ) { return is_array( $v ) && isset( $v['id'] ) && is_numeric( $v['id'] ) && ( isset( $v['url'] ) || isset( $v['full'] ) ) && ! isset( $v['name'] ); }
 
 		/* leaf-by-leaf merge of an associative array */
 		public function settings( $base, $new, $cur, $where ) {
@@ -138,6 +140,26 @@ if ( ! class_exists( 'BX_Merge_v1' ) ) {
 				$out[ $e['id'] ] = $c[ $e['id'] ];
 			}
 			foreach ( $cur as $e ) { if ( ! isset( $b[ $e['id'] ] ) && ! isset( $n[ $e['id'] ] ) ) { $out[ $e['id'] ] = $e; } }
+			/* Elements: Bricks renders top-level elements in the order of the flat array. Merge that order like a children
+			   list, so a section added on this site keeps its place instead of moving to the end of the page. */
+			if ( $out && array_key_exists( 'parent', reset( $out ) ) ) {
+				$roots = fn( $list ) => array_values( array_map( fn( $e ) => (string) $e['id'], array_filter( (array) $list, fn( $e ) => empty( $e['parent'] ) ) ) );
+				$rb = $roots( $base ); $rn = $roots( $new ); $rc = $roots( $cur );
+				$t0 = $this->todo; $d0 = $this->done;
+				$order = $this->children( $rb, $rn, $rc, "$label, top level" );
+				$this->todo = $t0; $this->done = $d0;   /* additions and removals are counted above; count a pure reorder only */
+				$common = array_values( array_intersect( $rb, $rn, $rc ) );
+				$in = fn( $list ) => array_values( array_intersect( $list, $common ) );
+				if ( $in( $rn ) !== $in( $rb ) ) { if ( $in( $rc ) === $in( $rn ) ) { $this->done++; } else { $this->todo++; } }
+				$sorted = []; $left = $out;
+				$walk = function ( $id ) use ( &$walk, &$sorted, &$left ) {
+					if ( ! array_key_exists( $id, $left ) ) { return; }
+					$sorted[ $id ] = $left[ $id ]; unset( $left[ $id ] );
+					foreach ( (array) ( $sorted[ $id ]['children'] ?? [] ) as $c ) { $walk( $c ); }
+				};
+				foreach ( $order as $id ) { $walk( $id ); }
+				$out = $sorted + $left;
+			}
 			return array_values( $out );
 		}
 
